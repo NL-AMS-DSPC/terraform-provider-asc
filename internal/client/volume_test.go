@@ -27,10 +27,10 @@ func TestCreateVolumeWaitsUntilProvisioningSettles(t *testing.T) {
 			writeVolumeData(w, http.StatusCreated, map[string]string{"name": "data"})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/infra-gateway/volumes/data":
 			if gets.Add(1) == 1 {
-				writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "creating"})
+				writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "pending"})
 				return
 			}
-			writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "detached"})
+			writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "detached"})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -38,8 +38,7 @@ func TestCreateVolumeWaitsUntilProvisioningSettles(t *testing.T) {
 	})
 
 	created, err := runtime.CreateVolume(context.Background(), CreateVolumeRequest{
-		Name: "data", Size: "10Gi",
-		Tags: []Tag{{Key: "env", Value: "test"}},
+		Name: "data", SizeGiB: 10,
 	})
 	if err != nil {
 		t.Fatalf("CreateVolume() error = %v", err)
@@ -50,10 +49,11 @@ func TestCreateVolumeWaitsUntilProvisioningSettles(t *testing.T) {
 	if gets.Load() != 2 {
 		t.Fatalf("GET count = %d, want 2 (creating, then settled)", gets.Load())
 	}
-	want := infra.CreateVolumeRequest{Name: "data", Size: "10Gi", StorageClass: "standard", AccessMode: "ReadWriteOnce", Tags: &[]infra.TagRequest{{Key: "env", Value: "test"}}}
-	if body.Name != want.Name || body.Size != want.Size || body.StorageClass != want.StorageClass || body.AccessMode != want.AccessMode || body.Tags == nil || len(*body.Tags) != 1 || (*body.Tags)[0] != (*want.Tags)[0] {
+	want := infra.CreateVolumeRequest{Name: "data", SizeGib: 10}
+	if body != want {
 		t.Fatalf("create body = %#v, want %#v", body, want)
 	}
+
 }
 
 func TestCreateVolumeReportsUntypedConflictWithoutRetrying(t *testing.T) {
@@ -69,7 +69,7 @@ func TestCreateVolumeReportsUntypedConflictWithoutRetrying(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 
-	_, err := runtime.CreateVolume(context.Background(), CreateVolumeRequest{Name: "data", Size: "10Gi"})
+	_, err := runtime.CreateVolume(context.Background(), CreateVolumeRequest{Name: "data", SizeGiB: 10})
 	if err == nil || !strings.Contains(err.Error(), "HTTP 500") {
 		t.Fatalf("CreateVolume() error = %v, want the verbatim HTTP 500", err)
 	}
@@ -99,28 +99,28 @@ func TestResizeVolumePostsSizeAndWaitsForTheNewByteCount(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode resize body: %v", err)
 			}
-			writeVolumeData(w, http.StatusOK, map[string]string{"name": "data", "size": "20Gi"})
+			writeVolumeData(w, http.StatusOK, map[string]any{"name": "data", "size_gib": 20})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/infra-gateway/volumes/data":
 			if gets.Add(1) == 1 {
-				writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "resizing"})
+				writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "resizing"})
 				return
 			}
-			// The gateway is free to echo an equal size spelled differently.
-			writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "20480Mi", Status: "detached"})
+
+			writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 20, Status: "detached"})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
 
-	resized, err := runtime.ResizeVolume(context.Background(), "data", "20Gi")
+	resized, err := runtime.ResizeVolume(context.Background(), "data", 20)
 	if err != nil {
 		t.Fatalf("ResizeVolume() error = %v", err)
 	}
-	if body.Size != "20Gi" {
-		t.Fatalf("resize body size = %q, want 20Gi", body.Size)
+	if body.SizeGib != 20 {
+		t.Fatalf("resize body size = %d, want 20Gi", body.SizeGib)
 	}
-	if resized.Size != "20480Mi" || gets.Load() != 2 {
+	if resized.SizeGiB != 20 || gets.Load() != 2 {
 		t.Fatalf("ResizeVolume() = %#v after %d reads, want the settled read", resized, gets.Load())
 	}
 }
@@ -138,9 +138,9 @@ func TestUpdateVolumeTagsSendsTheComputedPatchAndReadsBack(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
 				t.Errorf("decode patch body: %v", err)
 			}
-			writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "detached"})
+			writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "detached"})
 		case http.MethodGet:
-			writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "detached", Tags: desired})
+			writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "detached", Tags: desired})
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -172,7 +172,7 @@ func TestDeleteVolumeWaitsForAuthoritativeAbsence(t *testing.T) {
 			return
 		}
 		if gets.Add(1) == 1 {
-			writeVolumeData(w, http.StatusOK, Volume{Name: "data", Size: "10Gi", Status: "deleting"})
+			writeVolumeData(w, http.StatusOK, Volume{Name: "data", SizeGiB: 10, Status: "deleting"})
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -201,61 +201,11 @@ func TestDeleteVolumeReportsAttachedConflict(t *testing.T) {
 	}
 }
 
-func TestParseQuantity(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		value   string
-		want    int64
-		wantErr bool
-	}{
-		{value: "1024", want: 1024},
-		{value: "10Ki", want: 10240},
-		{value: "10Mi", want: 10 << 20},
-		{value: "10Gi", want: 10 << 30},
-		{value: "10240Mi", want: 10 << 30},
-		{value: "10485760Ki", want: 10 << 30},
-		{value: "1Ti", want: 1 << 40},
-		{value: "1Pi", want: 1 << 50},
-		{value: "1Ei", want: 1 << 60},
-		{value: "500k", want: 500_000},
-		{value: "500M", want: 500_000_000},
-		{value: "1G", want: 1_000_000_000},
-		{value: "1T", want: 1_000_000_000_000},
-		{value: "1P", want: 1_000_000_000_000_000},
-		{value: "1E", want: 1_000_000_000_000_000_000},
-		{value: " 10Gi ", want: 10 << 30},
-		{value: "", wantErr: true},
-		{value: "10GB", wantErr: true},
-		{value: "1.5Gi", wantErr: true},
-		{value: "-1Gi", wantErr: true},
-		{value: "ten", wantErr: true},
-		{value: "10Ei0", wantErr: true},
-		{value: "9223372036854775807Ei", wantErr: true},
-	}
-	for _, test := range tests {
-		got, err := ParseQuantity(test.value)
-		if test.wantErr {
-			if err == nil {
-				t.Errorf("ParseQuantity(%q) = %d, want an error", test.value, got)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("ParseQuantity(%q) error = %v", test.value, err)
-			continue
-		}
-		if got != test.want {
-			t.Errorf("ParseQuantity(%q) = %d, want %d", test.value, got, test.want)
-		}
-	}
-
-	// Equal sizes spelled differently must be indistinguishable: that is what
-	// lets the resource keep the configured spelling in state.
-	for _, pair := range [][2]string{{"10Gi", "10240Mi"}, {"1T", "1000G"}, {"1Ki", "1024"}} {
-		left, leftErr := ParseQuantity(pair[0])
-		right, rightErr := ParseQuantity(pair[1])
-		if leftErr != nil || rightErr != nil || left != right {
-			t.Errorf("ParseQuantity(%q) = %d, ParseQuantity(%q) = %d, want equal", pair[0], left, pair[1], right)
+func TestValidateVolumeSize(t *testing.T) {
+	for _, size := range []int64{-1, 0, 1, 3000, 3001} {
+		err := ValidateVolumeSize(size)
+		if (err == nil) != (size >= 1 && size <= 3000) {
+			t.Errorf("ValidateVolumeSize(%d) = %v", size, err)
 		}
 	}
 }

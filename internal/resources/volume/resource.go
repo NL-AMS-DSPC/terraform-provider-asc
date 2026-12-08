@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -29,7 +30,7 @@ var (
 type resourceClient interface {
 	CreateVolume(context.Context, client.CreateVolumeRequest) (client.Volume, error)
 	GetVolume(context.Context, string) (client.Volume, error)
-	ResizeVolume(context.Context, string, string) (client.Volume, error)
+	ResizeVolume(context.Context, string, int64) (client.Volume, error)
 	UpdateVolumeTags(context.Context, string, []client.Tag, []client.Tag) (client.Volume, error)
 	DeleteVolume(context.Context, string) error
 }
@@ -41,9 +42,8 @@ type Resource struct {
 // Model identifies the volume by name and retains the gateway URN.
 type Model struct {
 	Name         types.String `tfsdk:"name"`
-	Size         types.String `tfsdk:"size"`
+	SizeGiB      types.Int64  `tfsdk:"size_gib"`
 	SizeBytes    types.Int64  `tfsdk:"size_bytes"`
-	VolumeMode   types.String `tfsdk:"volume_mode"`
 	URN          types.String `tfsdk:"urn"`
 	Status       types.String `tfsdk:"status"`
 	LastError    types.String `tfsdk:"last_error"`
@@ -71,17 +71,16 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 				PlanModifiers: replaceString,
 				Validators:    []validator.String{stringvalidator.LengthBetween(1, 50)},
 			},
-			"size": schema.StringAttribute{
-				Description: "Requested capacity as a Kubernetes quantity, for example \"10Gi\". " +
+			"size_gib": schema.Int64Attribute{
+				Description: "Requested capacity in GiB (1–3000). " +
 					"Increasing the capacity resizes the volume in place. Shrinking is not supported.",
-				Required: true,
+				Required:   true,
+				Validators: []validator.Int64{int64validator.Between(1, 3000)},
 			},
 			"size_bytes": schema.Int64Attribute{
-				Description: "Capacity in bytes. The reported size may use a different but " +
-					"numerically equal spelling of size, so this is the value to compare against.",
-				Computed: true,
+				Description: "Capacity in bytes.",
+				Computed:    true,
 			},
-			"volume_mode":    schema.StringAttribute{Description: "Volume mode.", Computed: true},
 			"urn":            schema.StringAttribute{Description: "URN of the volume, which carries its uuid.", Computed: true},
 			"status":         schema.StringAttribute{Description: "Current lifecycle status.", Computed: true},
 			"last_error":     schema.StringAttribute{Description: "Last error reported for the volume, empty when there is none.", Computed: true},
@@ -124,17 +123,18 @@ func (r *Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanReques
 		return
 	}
 
-	if !plan.Size.IsUnknown() && !plan.Size.IsNull() && !state.Size.IsNull() {
-		planned, err := client.ParseQuantity(plan.Size.ValueString())
+	if !plan.SizeGiB.IsUnknown() && !plan.SizeGiB.IsNull() && !state.SizeGiB.IsNull() {
+		planned := plan.SizeGiB.ValueInt64()
+		err := client.ValidateVolumeSize(planned)
 		if err != nil {
-			resp.Diagnostics.AddAttributeError(path.Root("size"), "Invalid volume size", err.Error())
+			resp.Diagnostics.AddAttributeError(path.Root("size_gib"), "Invalid volume size", err.Error())
 			return
 		}
-		current, err := client.ParseQuantity(state.Size.ValueString())
-		if err == nil && planned < current {
-			resp.Diagnostics.AddAttributeError(path.Root("size"), "Volume cannot be shrunk", fmt.Sprintf(
-				"Volume %q is %s (%d bytes) and the configuration asks for %s (%d bytes). Volumes can only grow in place; shrinking requires replacement.",
-				state.Name.ValueString(), state.Size.ValueString(), current, plan.Size.ValueString(), planned))
+		current := state.SizeGiB.ValueInt64()
+		if planned < current {
+			resp.Diagnostics.AddAttributeError(path.Root("size_gib"), "Volume cannot be shrunk", fmt.Sprintf(
+				"Volume %q is %d GiB and the configuration asks for %d GiB. Volumes can only grow in place; shrinking requires replacement.",
+				state.Name.ValueString(), current, planned))
 			return
 		}
 	}
@@ -165,7 +165,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	}
 
 	created, err := r.client.CreateVolume(ctx, client.CreateVolumeRequest{
-		Name: plan.Name.ValueString(), Size: plan.Size.ValueString(),
+		Name: plan.Name.ValueString(), SizeGiB: plan.SizeGiB.ValueInt64(),
 		Tags: common.TagsToClient(ctx, plan.Tags, &resp.Diagnostics),
 	})
 	if err != nil {
@@ -205,16 +205,15 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	}
 
 	name := state.Name.ValueString()
-	planned, err := client.ParseQuantity(plan.Size.ValueString())
+	planned := plan.SizeGiB.ValueInt64()
+	err := client.ValidateVolumeSize(planned)
 	if err != nil {
-		resp.Diagnostics.AddAttributeError(path.Root("size"), "Invalid volume size", err.Error())
+		resp.Diagnostics.AddAttributeError(path.Root("size_gib"), "Invalid volume size", err.Error())
 		return
 	}
 
-	// The configured spelling and the stored one can differ without the volume
-	// changing size, so the byte count decides whether a resize is needed.
-	if planned != state.SizeBytes.ValueInt64() {
-		if _, err := r.client.ResizeVolume(ctx, name, plan.Size.ValueString()); err != nil {
+	if planned != state.SizeGiB.ValueInt64() {
+		if _, err := r.client.ResizeVolume(ctx, name, plan.SizeGiB.ValueInt64()); err != nil {
 			resp.Diagnostics.AddError("Error resizing volume", err.Error())
 			return
 		}
@@ -257,28 +256,11 @@ func (r *Resource) ImportState(ctx context.Context, req resource.ImportStateRequ
 	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
 }
 
-// setFromVolume writes the authoritative read into model. model.Size holds the
-// configured or previously stored spelling on entry and is kept when it is
-// numerically equal to what the gateway reports.
 func setFromVolume(ctx context.Context, model *Model, value client.Volume, diags *diag.Diagnostics) {
-	actual, err := client.ParseQuantity(value.Size)
-	if err != nil {
-		diags.AddError("Unsupported volume size", fmt.Sprintf("ASC reported size %q for volume %q: %s", value.Size, value.Name, err))
-		return
-	}
-
-	// Preserve the configured spelling when byte counts match to avoid permanent diffs.
-	if !model.Size.IsNull() && !model.Size.IsUnknown() {
-		if prior, priorErr := client.ParseQuantity(model.Size.ValueString()); priorErr != nil || prior != actual {
-			model.Size = types.StringValue(value.Size)
-		}
-	} else {
-		model.Size = types.StringValue(value.Size)
-	}
-	model.SizeBytes = types.Int64Value(actual)
+	model.SizeGiB = types.Int64Value(value.SizeGiB)
+	model.SizeBytes = types.Int64Value(value.SizeGiB << 30)
 
 	model.Name = types.StringValue(value.Name)
-	model.VolumeMode = types.StringValue(value.VolumeMode)
 	model.URN = types.StringValue(value.URN)
 	model.Status = types.StringValue(value.Status)
 	model.LastError = types.StringValue(value.LastError)

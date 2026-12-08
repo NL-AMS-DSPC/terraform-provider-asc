@@ -22,7 +22,7 @@ func wire(value any) any {
 			"lastError": v.LastError, "tags": wireTags(v.Tags), "attachedVolumes": v.AttachedVolumes,
 			"vnics": v.VNICs,
 			"os": map[string]any{
-				"id": v.OS.ID, "family": v.OS.Family, "distribution": v.OS.Distribution,
+				"urn": v.OS.ID, "family": v.OS.Family, "distribution": v.OS.Distribution,
 				"release": v.OS.Release, "displayName": v.OS.DisplayName,
 			},
 		}
@@ -47,8 +47,8 @@ func wire(value any) any {
 		return skus
 	case client.Volume:
 		return map[string]any{
-			"urn": v.URN, "name": v.Name, "size": v.Size,
-			"volumeMode": v.VolumeMode, "status": v.Status,
+			"urn": v.URN, "name": v.Name, "size_gib": v.SizeGiB,
+			"status":    v.Status,
 			"lastError": v.LastError, "tenantId": v.TenantID, "attachedToVM": v.AttachedToVM,
 			"tags": wireTags(v.Tags), "labels": v.Labels, "annotations": v.Annotations,
 		}

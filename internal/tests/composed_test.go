@@ -181,9 +181,8 @@ func (g *composedGateway) handlers() map[string]http.HandlerFunc {
 				status = "attached"
 			}
 			writeData(w, http.StatusOK, client.Volume{
-				URN: "asc:volume:composed-volume", Name: "composed-volume", Size: "10Gi",
-				VolumeMode: "Filesystem",
-				Status:     status, AttachedToVM: g.attachedToVM,
+				URN: "asc:volume:composed-volume", Name: "composed-volume", SizeGiB: 10,
+				Status: status, AttachedToVM: g.attachedToVM,
 			})
 		},
 		// Deletion must follow detachment.
@@ -253,7 +252,7 @@ resource "asc_virtual_machine" "test" {
 
 resource "asc_volume" "test" {
   name = "composed-volume"
-  size = "10Gi"
+  size_gib = 10
 }
 
 resource "asc_volume_attachment" "test" {

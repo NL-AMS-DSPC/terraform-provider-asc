@@ -1,7 +1,7 @@
-# A 10 GiB block volume. size takes a Kubernetes quantity and can only grow.
+# A 10 GiB block volume. Capacity can only grow, up to 3000 GiB.
 resource "asc_volume" "example" {
   name = "example-data"
-  size = "10Gi"
+  size_gib = 10
 
   tags = {
     env = "production"

@@ -4,10 +4,8 @@
 edit it by hand; regenerate it in ASC and copy it here.
 
 - ASC target: `//clients/infra-gateway:openapi3_terraform` (`bazel-bin/clients/infra-gateway/openapi3.terraform.json`)
-- ASC revision: `main`, commit `5e8ba8ac0e014c33823195748fe58f172e869366`, plus an uncommitted
-  allowlist change that adds the VNIC operations. Record the commit that merges it before
-  release.
-- sha256: `3a8a6d0c788eefb6921c245c96d131d151677a25d868cba1c6513e59692f4a7a`
+- ASC revision: `094caf1e6e7b1927c3e995dec6ef3c5d06fac47b` (local storage-contract branch).
+- sha256: `d57706149c479225acfbc30f14451a564efb06eba48b01658b8272f7795324fc`
 
 It includes the required `bootDisk` object on `CreateVMRequest` (ASC commit `12e151d01`), the
 required VPC `cidr` and the removal of subnet `type` (ASC PRs #1193 and #1194), and the removal
@@ -20,3 +18,6 @@ The allowlist in ASC's `clients/infra-gateway/terraform-operations.json` decides
 the spec holds. After copying a new spec, update the revision and sha256 above and run
 `make generate`; `make check-generated` verifies the local checksum and generated code.
 To verify provenance, rebuild the ASC target at the recorded commit and compare its sha256.
+
+The storage contract uses integer `size_gib` (1–3000), removes storage class,
+access mode, create-time tags and volume mode, and reports OS identity as a URN.

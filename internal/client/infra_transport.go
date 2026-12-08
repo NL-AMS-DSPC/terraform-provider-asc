@@ -103,7 +103,7 @@ func osFromInfra(wire *infra.OSDetailsResponse) OS {
 		return OS{}
 	}
 	return OS{
-		ID:           value(wire.ID),
+		ID:           value(wire.Urn),
 		Family:       value(wire.Family),
 		Distribution: value(wire.Distribution),
 		Release:      value(wire.Release),

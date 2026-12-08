@@ -39,252 +39,6 @@
         }
       }
     },
-    "/vm-groups": {
-      "post": {
-        "description": "Creates a virtual machine group with the specified name in the given tenant id.",
-        "tags": [
-          "virtualmachinegroup"
-        ],
-        "summary": "Create a new virtual machine group",
-        "operationId": "CreateVMGroup",
-        "parameters": [
-          {
-            "description": "Tenant identifier",
-            "name": "X-Tenant",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateVMGroupRequest"
-              }
-            }
-          },
-          "description": "Virtual machine group to create",
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseBodyCreateVMGroupResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/vm-groups/{vmGroupName}": {
-      "get": {
-        "description": "Retrieves a specific virtual machine group by name from the specified tenant id.",
-        "tags": [
-          "virtualmachinegroup"
-        ],
-        "summary": "Get a virtual machine group",
-        "operationId": "GetVMGroup",
-        "parameters": [
-          {
-            "description": "Tenant identifier",
-            "name": "X-Tenant",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Virtual machine group ID",
-            "name": "vmGroupName",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseBodyVMGroupResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "description": "Deletes a virtual machine group by name from the specified tenant id.",
-        "tags": [
-          "virtualmachinegroup"
-        ],
-        "summary": "Delete a virtual machine group",
-        "operationId": "DeleteVMGroup",
-        "parameters": [
-          {
-            "description": "Tenant identifier",
-            "name": "X-Tenant",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Virtual machine group ID",
-            "name": "vmGroupName",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResponseBodyDeleteVMGroupResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/vms": {
       "post": {
         "description": "Creates a virtual machine with the specified name in the given tenant id.",
@@ -312,7 +66,7 @@
               }
             }
           },
-          "description": "Virtual machine to create (image optional - defaults to ubuntu-24.04-lts)",
+          "description": "Virtual machine to create",
           "required": true
         },
         "responses": {
@@ -2513,50 +2267,6 @@
           }
         }
       },
-      "AutoscalingPolicyRequest": {
-        "type": "object",
-        "required": [
-          "max_replicas",
-          "min_replicas"
-        ],
-        "properties": {
-          "cron": {
-            "$ref": "#/components/schemas/CronRuleRequest"
-          },
-          "max_replicas": {
-            "type": "integer",
-            "maximum": 100,
-            "minimum": 1,
-            "example": 10
-          },
-          "min_replicas": {
-            "type": "integer",
-            "maximum": 100,
-            "minimum": 1,
-            "example": 1
-          }
-        }
-      },
-      "AutoscalingPolicyResponse": {
-        "type": "object",
-        "required": [
-          "max_replicas",
-          "min_replicas"
-        ],
-        "properties": {
-          "cron": {
-            "$ref": "#/components/schemas/CronRuleResponse"
-          },
-          "max_replicas": {
-            "type": "integer",
-            "example": 10
-          },
-          "min_replicas": {
-            "type": "integer",
-            "example": 1
-          }
-        }
-      },
       "BootDiskRequest": {
         "type": "object",
         "required": [
@@ -2580,7 +2290,7 @@
           },
           "image": {
             "type": "string",
-            "example": "ubuntu-24.04-lts"
+            "example": "asc:atos:compute::machine_image:123e4567-e89b-12d3-a456-426655440000"
           }
         }
       },
@@ -2621,62 +2331,6 @@
             }
           },
           "vpcID": {
-            "type": "string"
-          }
-        }
-      },
-      "CreateVMGroupRequest": {
-        "type": "object",
-        "required": [
-          "diskSizeGB",
-          "image",
-          "name",
-          "skuID",
-          "vpcID"
-        ],
-        "properties": {
-          "autoscalers": {
-            "$ref": "#/components/schemas/AutoscalingPolicyRequest"
-          },
-          "customization": {
-            "$ref": "#/components/schemas/CustomizationRequest"
-          },
-          "diskSizeGB": {
-            "type": "integer",
-            "example": 32
-          },
-          "image": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 50
-          },
-          "skuID": {
-            "type": "string"
-          },
-          "tags": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/TagRequest"
-            }
-          },
-          "vpcID": {
-            "type": "string"
-          }
-        }
-      },
-      "CreateVMGroupResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "urn": {
             "type": "string"
           }
         }
@@ -2815,36 +2469,18 @@
       "CreateVolumeRequest": {
         "type": "object",
         "required": [
-          "accessMode",
           "name",
-          "size",
-          "storageClass"
+          "size_gib"
         ],
         "properties": {
-          "accessMode": {
-            "type": "string",
-            "enum": [
-              "ReadWriteOnce",
-              "ReadWriteMany",
-              "ReadOnlyMany"
-            ]
-          },
           "name": {
             "type": "string",
             "maxLength": 50
           },
-          "size": {
-            "type": "string"
-          },
-          "storageClass": {
-            "type": "string"
-          },
-          "tags": {
-            "type": "array",
-            "maxItems": 25,
-            "items": {
-              "$ref": "#/components/schemas/TagRequest"
-            }
+          "size_gib": {
+            "type": "integer",
+            "maximum": 3000,
+            "minimum": 1
           }
         }
       },
@@ -2852,69 +2488,16 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "example": "123e4567-e89b-12d3-a456-426655440000"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "example": "my-block"
           },
           "urn": {
-            "type": "string"
-          }
-        }
-      },
-      "CronRuleRequest": {
-        "type": "object",
-        "required": [
-          "desiredReplicas",
-          "end",
-          "start",
-          "timezone"
-        ],
-        "properties": {
-          "desiredReplicas": {
-            "type": "integer",
-            "maximum": 100,
-            "minimum": 0,
-            "example": 5
-          },
-          "end": {
             "type": "string",
-            "example": "0 18 * * 1-5"
-          },
-          "start": {
-            "type": "string",
-            "example": "0 8 * * 1-5"
-          },
-          "timezone": {
-            "type": "string",
-            "example": "Europe/Amsterdam"
-          }
-        }
-      },
-      "CronRuleResponse": {
-        "type": "object",
-        "required": [
-          "desiredReplicas",
-          "end",
-          "start",
-          "timezone"
-        ],
-        "properties": {
-          "desiredReplicas": {
-            "type": "integer",
-            "example": 5
-          },
-          "end": {
-            "type": "string",
-            "example": "0 18 * * 1-5"
-          },
-          "start": {
-            "type": "string",
-            "example": "0 8 * * 1-5"
-          },
-          "timezone": {
-            "type": "string",
-            "example": "Europe/Amsterdam"
+            "example": "asc:atos:storage:development:block_volume:123e4567-e89b-12d3-a456-426614174000"
           }
         }
       },
@@ -2930,14 +2513,6 @@
         }
       },
       "DeleteSubnetResponse": {
-        "type": "object",
-        "properties": {
-          "deleted": {
-            "type": "string"
-          }
-        }
-      },
-      "DeleteVMGroupResponse": {
         "type": "object",
         "properties": {
           "deleted": {
@@ -3018,10 +2593,10 @@
           "family": {
             "type": "string"
           },
-          "id": {
+          "release": {
             "type": "string"
           },
-          "release": {
+          "urn": {
             "type": "string"
           }
         }
@@ -3069,11 +2644,13 @@
       "ResizeVolumeRequest": {
         "type": "object",
         "required": [
-          "size"
+          "size_gib"
         ],
         "properties": {
-          "size": {
-            "type": "string"
+          "size_gib": {
+            "type": "integer",
+            "maximum": 3000,
+            "minimum": 1
           }
         }
       },
@@ -3083,8 +2660,8 @@
           "name": {
             "type": "string"
           },
-          "size": {
-            "type": "string"
+          "size_gib": {
+            "type": "integer"
           }
         }
       },
@@ -3214,48 +2791,6 @@
           "publicIP": {
             "type": "string",
             "example": "203.0.113.10"
-          }
-        }
-      },
-      "VMGroupResponse": {
-        "type": "object",
-        "properties": {
-          "attachedVolumes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "autoscalingPolicy": {
-            "$ref": "#/components/schemas/AutoscalingPolicyResponse"
-          },
-          "lastError": {
-            "type": "string",
-            "example": "scale up failed"
-          },
-          "name": {
-            "type": "string"
-          },
-          "sku": {
-            "$ref": "#/components/schemas/SKUResponse"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "active",
-              "deleting"
-            ]
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TagResponse"
-            }
-          },
-          "urn": {
-            "type": "string",
-            "example": "asc:atos:compute:my-tenant:vm_group:123e4567-e89b-12d3-a456-426655440000"
           }
         }
       },
@@ -3463,15 +2998,6 @@
       "VolumeResponse": {
         "type": "object",
         "properties": {
-          "accessMode": {
-            "type": "string",
-            "enum": [
-              "ReadWriteOnce",
-              "ReadWriteMany",
-              "ReadOnlyMany"
-            ],
-            "example": "ReadWriteOnce"
-          },
           "annotations": {
             "type": "object",
             "additionalProperties": {
@@ -3496,25 +3022,23 @@
             "type": "string",
             "example": "my-block"
           },
-          "size": {
-            "type": "string",
-            "example": "10Gi"
+          "size_gib": {
+            "type": "integer",
+            "example": 100
           },
           "status": {
             "type": "string",
             "enum": [
-              "creating",
+              "pending",
               "attaching",
               "attached",
               "detaching",
               "detached",
-              "deleting"
+              "resizing",
+              "deleting",
+              "error"
             ],
-            "example": "creating"
-          },
-          "storageClass": {
-            "type": "string",
-            "example": "standard"
+            "example": "pending"
           },
           "tags": {
             "type": "array",
@@ -3529,14 +3053,6 @@
           "urn": {
             "type": "string",
             "example": "asc:atos:storage:development:block_volume:123e4567-e89b-12d3-a456-426614174000"
-          },
-          "volumeMode": {
-            "type": "string",
-            "enum": [
-              "Filesystem",
-              "Block"
-            ],
-            "example": "Filesystem"
           }
         }
       },
@@ -3604,21 +3120,6 @@
           }
         }
       },
-      "ResponseBodyCreateVMGroupResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/CreateVMGroupResponse"
-          },
-          "meta": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        }
-      },
       "ResponseBodyCreateVMResponse": {
         "type": "object",
         "properties": {
@@ -3669,21 +3170,6 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/DeleteSubnetResponse"
-          },
-          "meta": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        }
-      },
-      "ResponseBodyDeleteVMGroupResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DeleteVMGroupResponse"
           },
           "meta": {
             "type": "object",
@@ -3789,21 +3275,6 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SubnetResponse"
-          },
-          "meta": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        }
-      },
-      "ResponseBodyVMGroupResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/VMGroupResponse"
           },
           "meta": {
             "type": "object",

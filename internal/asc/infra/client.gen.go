@@ -32,27 +32,6 @@ func (e BootDiskRequestAttachMode) Valid() bool {
 	}
 }
 
-// Defines values for CreateVolumeRequestAccessMode.
-const (
-	CreateVolumeRequestAccessModeReadOnlyMany  CreateVolumeRequestAccessMode = "ReadOnlyMany"
-	CreateVolumeRequestAccessModeReadWriteMany CreateVolumeRequestAccessMode = "ReadWriteMany"
-	CreateVolumeRequestAccessModeReadWriteOnce CreateVolumeRequestAccessMode = "ReadWriteOnce"
-)
-
-// Valid indicates whether the value is a known member of the CreateVolumeRequestAccessMode enum.
-func (e CreateVolumeRequestAccessMode) Valid() bool {
-	switch e {
-	case CreateVolumeRequestAccessModeReadOnlyMany:
-		return true
-	case CreateVolumeRequestAccessModeReadWriteMany:
-		return true
-	case CreateVolumeRequestAccessModeReadWriteOnce:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IgnitionCustomizationRequestFormat.
 const (
 	Butane   IgnitionCustomizationRequestFormat = "butane"
@@ -89,27 +68,6 @@ func (e SubnetResponseStatus) Valid() bool {
 	case SubnetResponseStatusError:
 		return true
 	case SubnetResponseStatusPending:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for VMGroupResponseStatus.
-const (
-	VMGroupResponseStatusActive   VMGroupResponseStatus = "active"
-	VMGroupResponseStatusDeleting VMGroupResponseStatus = "deleting"
-	VMGroupResponseStatusPending  VMGroupResponseStatus = "pending"
-)
-
-// Valid indicates whether the value is a known member of the VMGroupResponseStatus enum.
-func (e VMGroupResponseStatus) Valid() bool {
-	switch e {
-	case VMGroupResponseStatusActive:
-		return true
-	case VMGroupResponseStatusDeleting:
-		return true
-	case VMGroupResponseStatusPending:
 		return true
 	default:
 		return false
@@ -200,35 +158,16 @@ func (e VPCResponseStatus) Valid() bool {
 	}
 }
 
-// Defines values for VolumeResponseAccessMode.
-const (
-	VolumeResponseAccessModeReadOnlyMany  VolumeResponseAccessMode = "ReadOnlyMany"
-	VolumeResponseAccessModeReadWriteMany VolumeResponseAccessMode = "ReadWriteMany"
-	VolumeResponseAccessModeReadWriteOnce VolumeResponseAccessMode = "ReadWriteOnce"
-)
-
-// Valid indicates whether the value is a known member of the VolumeResponseAccessMode enum.
-func (e VolumeResponseAccessMode) Valid() bool {
-	switch e {
-	case VolumeResponseAccessModeReadOnlyMany:
-		return true
-	case VolumeResponseAccessModeReadWriteMany:
-		return true
-	case VolumeResponseAccessModeReadWriteOnce:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for VolumeResponseStatus.
 const (
 	VolumeResponseStatusAttached  VolumeResponseStatus = "attached"
 	VolumeResponseStatusAttaching VolumeResponseStatus = "attaching"
-	VolumeResponseStatusCreating  VolumeResponseStatus = "creating"
 	VolumeResponseStatusDeleting  VolumeResponseStatus = "deleting"
 	VolumeResponseStatusDetached  VolumeResponseStatus = "detached"
 	VolumeResponseStatusDetaching VolumeResponseStatus = "detaching"
+	VolumeResponseStatusError     VolumeResponseStatus = "error"
+	VolumeResponseStatusPending   VolumeResponseStatus = "pending"
+	VolumeResponseStatusResizing  VolumeResponseStatus = "resizing"
 )
 
 // Valid indicates whether the value is a known member of the VolumeResponseStatus enum.
@@ -238,31 +177,17 @@ func (e VolumeResponseStatus) Valid() bool {
 		return true
 	case VolumeResponseStatusAttaching:
 		return true
-	case VolumeResponseStatusCreating:
-		return true
 	case VolumeResponseStatusDeleting:
 		return true
 	case VolumeResponseStatusDetached:
 		return true
 	case VolumeResponseStatusDetaching:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for VolumeResponseVolumeMode.
-const (
-	Block      VolumeResponseVolumeMode = "Block"
-	Filesystem VolumeResponseVolumeMode = "Filesystem"
-)
-
-// Valid indicates whether the value is a known member of the VolumeResponseVolumeMode enum.
-func (e VolumeResponseVolumeMode) Valid() bool {
-	switch e {
-	case Block:
+	case VolumeResponseStatusError:
 		return true
-	case Filesystem:
+	case VolumeResponseStatusPending:
+		return true
+	case VolumeResponseStatusResizing:
 		return true
 	default:
 		return false
@@ -275,28 +200,6 @@ type AttachVolumeResponse struct {
 	VolumeName *string `json:"volumeName,omitempty"`
 }
 
-// AutoscalingPolicyRequest defines model for AutoscalingPolicyRequest.
-type AutoscalingPolicyRequest struct {
-	Cron *CronRuleRequest `json:"cron,omitempty"`
-
-	// MaxReplicas Example: 10
-	MaxReplicas int `json:"max_replicas"`
-
-	// MinReplicas Example: 1
-	MinReplicas int `json:"min_replicas"`
-}
-
-// AutoscalingPolicyResponse defines model for AutoscalingPolicyResponse.
-type AutoscalingPolicyResponse struct {
-	Cron *CronRuleResponse `json:"cron,omitempty"`
-
-	// MaxReplicas Example: 10
-	MaxReplicas int `json:"max_replicas"`
-
-	// MinReplicas Example: 1
-	MinReplicas int `json:"min_replicas"`
-}
-
 // BootDiskRequest defines model for BootDiskRequest.
 type BootDiskRequest struct {
 	// AttachMode Example: create
@@ -306,7 +209,7 @@ type BootDiskRequest struct {
 	DiskSizeGB       *int    `json:"diskSizeGB,omitempty"`
 	ExistingDiskName *string `json:"existingDiskName,omitempty"`
 
-	// Image Example: ubuntu-24.04-lts
+	// Image Example: asc:atos:compute::machine_image:123e4567-e89b-12d3-a456-426655440000
 	Image *string `json:"image,omitempty"`
 }
 
@@ -328,27 +231,6 @@ type CreateSubnetRequest struct {
 	Name  string        `json:"name"`
 	Tags  *[]TagRequest `json:"tags,omitempty"`
 	VpcID string        `json:"vpcID"`
-}
-
-// CreateVMGroupRequest defines model for CreateVMGroupRequest.
-type CreateVMGroupRequest struct {
-	Autoscalers   *AutoscalingPolicyRequest `json:"autoscalers,omitempty"`
-	Customization *CustomizationRequest     `json:"customization,omitempty"`
-
-	// DiskSizeGB Example: 32
-	DiskSizeGB int           `json:"diskSizeGB"`
-	Image      string        `json:"image"`
-	Name       string        `json:"name"`
-	SkuID      string        `json:"skuID"`
-	Tags       *[]TagRequest `json:"tags,omitempty"`
-	VpcID      string        `json:"vpcID"`
-}
-
-// CreateVMGroupResponse defines model for CreateVMGroupResponse.
-type CreateVMGroupResponse struct {
-	ID   *string `json:"id,omitempty"`
-	Name *string `json:"name,omitempty"`
-	Urn  *string `json:"urn,omitempty"`
 }
 
 // CreateVMRequest defines model for CreateVMRequest.
@@ -403,51 +285,20 @@ type CreateVPCResponse struct {
 
 // CreateVolumeRequest defines model for CreateVolumeRequest.
 type CreateVolumeRequest struct {
-	AccessMode   CreateVolumeRequestAccessMode `json:"accessMode"`
-	Name         string                        `json:"name"`
-	Size         string                        `json:"size"`
-	StorageClass string                        `json:"storageClass"`
-	Tags         *[]TagRequest                 `json:"tags,omitempty"`
+	Name    string `json:"name"`
+	SizeGib int    `json:"size_gib"`
 }
-
-// CreateVolumeRequestAccessMode defines model for CreateVolumeRequest.AccessMode.
-type CreateVolumeRequestAccessMode string
 
 // CreateVolumeResponse defines model for CreateVolumeResponse.
 type CreateVolumeResponse struct {
-	ID   *string `json:"id,omitempty"`
+	// ID Example: 123e4567-e89b-12d3-a456-426655440000
+	ID *string `json:"id,omitempty"`
+
+	// Name Example: my-block
 	Name *string `json:"name,omitempty"`
-	Urn  *string `json:"urn,omitempty"`
-}
 
-// CronRuleRequest defines model for CronRuleRequest.
-type CronRuleRequest struct {
-	// DesiredReplicas Example: 5
-	DesiredReplicas int `json:"desiredReplicas"`
-
-	// End Example: 0 18 * * 1-5
-	End string `json:"end"`
-
-	// Start Example: 0 8 * * 1-5
-	Start string `json:"start"`
-
-	// Timezone Example: Europe/Amsterdam
-	Timezone string `json:"timezone"`
-}
-
-// CronRuleResponse defines model for CronRuleResponse.
-type CronRuleResponse struct {
-	// DesiredReplicas Example: 5
-	DesiredReplicas int `json:"desiredReplicas"`
-
-	// End Example: 0 18 * * 1-5
-	End string `json:"end"`
-
-	// Start Example: 0 8 * * 1-5
-	Start string `json:"start"`
-
-	// Timezone Example: Europe/Amsterdam
-	Timezone string `json:"timezone"`
+	// Urn Example: asc:atos:storage:development:block_volume:123e4567-e89b-12d3-a456-426614174000
+	Urn *string `json:"urn,omitempty"`
 }
 
 // CustomizationRequest defines model for CustomizationRequest.
@@ -458,11 +309,6 @@ type CustomizationRequest struct {
 
 // DeleteSubnetResponse defines model for DeleteSubnetResponse.
 type DeleteSubnetResponse struct {
-	Deleted *string `json:"deleted,omitempty"`
-}
-
-// DeleteVMGroupResponse defines model for DeleteVMGroupResponse.
-type DeleteVMGroupResponse struct {
 	Deleted *string `json:"deleted,omitempty"`
 }
 
@@ -519,8 +365,8 @@ type OSDetailsResponse struct {
 	DisplayName  *string `json:"displayName,omitempty"`
 	Distribution *string `json:"distribution,omitempty"`
 	Family       *string `json:"family,omitempty"`
-	ID           *string `json:"id,omitempty"`
 	Release      *string `json:"release,omitempty"`
+	Urn          *string `json:"urn,omitempty"`
 }
 
 // PageInfo defines model for PageInfo.
@@ -549,13 +395,13 @@ type PatchVNICRequest struct {
 
 // ResizeVolumeRequest defines model for ResizeVolumeRequest.
 type ResizeVolumeRequest struct {
-	Size string `json:"size"`
+	SizeGib int `json:"size_gib"`
 }
 
 // ResizeVolumeResponse defines model for ResizeVolumeResponse.
 type ResizeVolumeResponse struct {
-	Name *string `json:"name,omitempty"`
-	Size *string `json:"size,omitempty"`
+	Name    *string `json:"name,omitempty"`
+	SizeGib *int    `json:"size_gib,omitempty"`
 }
 
 // ResponseBodyArraySKUResponse defines model for ResponseBodyArraySKUResponse.
@@ -570,13 +416,6 @@ type ResponseBodyAttachVolumeResponse struct {
 	Data     *AttachVolumeResponse `json:"data,omitempty"`
 	Meta     *map[string]any       `json:"meta,omitempty"`
 	PageInfo *PageInfo             `json:"pageInfo,omitempty"`
-}
-
-// ResponseBodyCreateVMGroupResponse defines model for ResponseBodyCreateVMGroupResponse.
-type ResponseBodyCreateVMGroupResponse struct {
-	Data     *CreateVMGroupResponse `json:"data,omitempty"`
-	Meta     *map[string]any        `json:"meta,omitempty"`
-	PageInfo *PageInfo              `json:"pageInfo,omitempty"`
 }
 
 // ResponseBodyCreateVMResponse defines model for ResponseBodyCreateVMResponse.
@@ -605,13 +444,6 @@ type ResponseBodyDeleteSubnetResponse struct {
 	Data     *DeleteSubnetResponse `json:"data,omitempty"`
 	Meta     *map[string]any       `json:"meta,omitempty"`
 	PageInfo *PageInfo             `json:"pageInfo,omitempty"`
-}
-
-// ResponseBodyDeleteVMGroupResponse defines model for ResponseBodyDeleteVMGroupResponse.
-type ResponseBodyDeleteVMGroupResponse struct {
-	Data     *DeleteVMGroupResponse `json:"data,omitempty"`
-	Meta     *map[string]any        `json:"meta,omitempty"`
-	PageInfo *PageInfo              `json:"pageInfo,omitempty"`
 }
 
 // ResponseBodyDeleteVMResponse defines model for ResponseBodyDeleteVMResponse.
@@ -661,13 +493,6 @@ type ResponseBodySubnetResponse struct {
 	Data     *SubnetResponse `json:"data,omitempty"`
 	Meta     *map[string]any `json:"meta,omitempty"`
 	PageInfo *PageInfo       `json:"pageInfo,omitempty"`
-}
-
-// ResponseBodyVMGroupResponse defines model for ResponseBodyVMGroupResponse.
-type ResponseBodyVMGroupResponse struct {
-	Data     *VMGroupResponse `json:"data,omitempty"`
-	Meta     *map[string]any  `json:"meta,omitempty"`
-	PageInfo *PageInfo        `json:"pageInfo,omitempty"`
 }
 
 // ResponseBodyVMResponse defines model for ResponseBodyVMResponse.
@@ -766,25 +591,6 @@ type UpdateVNICRequest struct {
 	// PublicIP Example: 203.0.113.10
 	PublicIP *string `json:"publicIP,omitempty"`
 }
-
-// VMGroupResponse defines model for VMGroupResponse.
-type VMGroupResponse struct {
-	AttachedVolumes   *[]string                  `json:"attachedVolumes,omitempty"`
-	AutoscalingPolicy *AutoscalingPolicyResponse `json:"autoscalingPolicy,omitempty"`
-
-	// LastError Example: scale up failed
-	LastError *string                `json:"lastError,omitempty"`
-	Name      *string                `json:"name,omitempty"`
-	Sku       *SKUResponse           `json:"sku,omitempty"`
-	Status    *VMGroupResponseStatus `json:"status,omitempty"`
-	Tags      *[]TagResponse         `json:"tags,omitempty"`
-
-	// Urn Example: asc:atos:compute:my-tenant:vm_group:123e4567-e89b-12d3-a456-426655440000
-	Urn *string `json:"urn,omitempty"`
-}
-
-// VMGroupResponseStatus defines model for VMGroupResponse.Status.
-type VMGroupResponseStatus string
 
 // VMResponse defines model for VMResponse.
 type VMResponse struct {
@@ -894,9 +700,7 @@ type VPCSubnetRequest struct {
 
 // VolumeResponse defines model for VolumeResponse.
 type VolumeResponse struct {
-	// AccessMode Example: ReadWriteOnce
-	AccessMode  *VolumeResponseAccessMode `json:"accessMode,omitempty"`
-	Annotations *map[string]string        `json:"annotations,omitempty"`
+	Annotations *map[string]string `json:"annotations,omitempty"`
 
 	// AttachedToVM Example: 123e4567-e89b-12d3-a456-426655440000
 	AttachedToVM *string            `json:"attachedToVM,omitempty"`
@@ -908,52 +712,22 @@ type VolumeResponse struct {
 	// Name Example: my-block
 	Name *string `json:"name,omitempty"`
 
-	// Size Example: 10Gi
-	Size *string `json:"size,omitempty"`
+	// SizeGib Example: 100
+	SizeGib *int `json:"size_gib,omitempty"`
 
-	// Status Example: creating
+	// Status Example: pending
 	Status *VolumeResponseStatus `json:"status,omitempty"`
-
-	// StorageClass Example: standard
-	StorageClass *string        `json:"storageClass,omitempty"`
-	Tags         *[]TagResponse `json:"tags,omitempty"`
+	Tags   *[]TagResponse        `json:"tags,omitempty"`
 
 	// TenantID Example: default
 	TenantID *string `json:"tenantId,omitempty"`
 
 	// Urn Example: asc:atos:storage:development:block_volume:123e4567-e89b-12d3-a456-426614174000
 	Urn *string `json:"urn,omitempty"`
-
-	// VolumeMode Example: Filesystem
-	VolumeMode *VolumeResponseVolumeMode `json:"volumeMode,omitempty"`
 }
 
-// VolumeResponseAccessMode Example: ReadWriteOnce
-type VolumeResponseAccessMode string
-
-// VolumeResponseStatus Example: creating
+// VolumeResponseStatus Example: pending
 type VolumeResponseStatus string
-
-// VolumeResponseVolumeMode Example: Filesystem
-type VolumeResponseVolumeMode string
-
-// CreateVMGroupParams defines parameters for CreateVMGroup.
-type CreateVMGroupParams struct {
-	// XTenant Tenant identifier
-	XTenant string `json:"X-Tenant"`
-}
-
-// DeleteVMGroupParams defines parameters for DeleteVMGroup.
-type DeleteVMGroupParams struct {
-	// XTenant Tenant identifier
-	XTenant string `json:"X-Tenant"`
-}
-
-// GetVMGroupParams defines parameters for GetVMGroup.
-type GetVMGroupParams struct {
-	// XTenant Tenant identifier
-	XTenant string `json:"X-Tenant"`
-}
 
 // CreateVMParams defines parameters for CreateVM.
 type CreateVMParams struct {
@@ -1099,9 +873,6 @@ type PatchSubnetParams struct {
 	XTenant string `json:"X-Tenant"`
 }
 
-// CreateVMGroupJSONRequestBody defines body for CreateVMGroup for application/json ContentType.
-type CreateVMGroupJSONRequestBody = CreateVMGroupRequest
-
 // CreateVMJSONRequestBody defines body for CreateVM for application/json ContentType.
 type CreateVMJSONRequestBody = CreateVMRequest
 
@@ -1218,38 +989,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /skus (the `ListSKUs` operationId).
 	ListSKUs(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateVMGroupWithBody Create a new virtual machine group
-	//
-	// Creates a virtual machine group with the specified name in the given tenant id.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-	CreateVMGroupWithBody(ctx context.Context, params *CreateVMGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateVMGroup Create a new virtual machine group
-	//
-	// Creates a virtual machine group with the specified name in the given tenant id.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-	CreateVMGroup(ctx context.Context, params *CreateVMGroupParams, body CreateVMGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteVMGroup Delete a virtual machine group
-	//
-	// Deletes a virtual machine group by name from the specified tenant id.
-	//
-	// Corresponds with DELETE /vm-groups/{vmGroupName} (the `DeleteVMGroup` operationId).
-	DeleteVMGroup(ctx context.Context, vmGroupName string, params *DeleteVMGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetVMGroup Get a virtual machine group
-	//
-	// Retrieves a specific virtual machine group by name from the specified tenant id.
-	//
-	// Corresponds with GET /vm-groups/{vmGroupName} (the `GetVMGroup` operationId).
-	GetVMGroup(ctx context.Context, vmGroupName string, params *GetVMGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateVMWithBody Create a new virtual machine
 	//
@@ -1569,78 +1308,6 @@ type ClientInterface interface {
 // Corresponds with GET /skus (the `ListSKUs` operationId).
 func (c *Client) ListSKUs(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSKUsRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateVMGroupWithBody Create a new virtual machine group
-//
-// Creates a virtual machine group with the specified name in the given tenant id.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-func (c *Client) CreateVMGroupWithBody(ctx context.Context, params *CreateVMGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateVMGroupRequestWithBody(c.Server, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// CreateVMGroup Create a new virtual machine group
-//
-// Creates a virtual machine group with the specified name in the given tenant id.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-func (c *Client) CreateVMGroup(ctx context.Context, params *CreateVMGroupParams, body CreateVMGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateVMGroupRequest(c.Server, params, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// DeleteVMGroup Delete a virtual machine group
-//
-// Deletes a virtual machine group by name from the specified tenant id.
-//
-// Corresponds with DELETE /vm-groups/{vmGroupName} (the `DeleteVMGroup` operationId).
-func (c *Client) DeleteVMGroup(ctx context.Context, vmGroupName string, params *DeleteVMGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteVMGroupRequest(c.Server, vmGroupName, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// GetVMGroup Get a virtual machine group
-//
-// Retrieves a specific virtual machine group by name from the specified tenant id.
-//
-// Corresponds with GET /vm-groups/{vmGroupName} (the `GetVMGroup` operationId).
-func (c *Client) GetVMGroup(ctx context.Context, vmGroupName string, params *GetVMGroupParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetVMGroupRequest(c.Server, vmGroupName, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2343,153 +2010,6 @@ func NewListSKUsRequest(server string) (*http.Request, error) {
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateVMGroupRequest calls the generic CreateVMGroup builder with application/json body
-func NewCreateVMGroupRequest(server string, params *CreateVMGroupParams, body CreateVMGroupJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateVMGroupRequestWithBody(server, params, "application/json", bodyReader)
-}
-
-// NewCreateVMGroupRequestWithBody constructs an http.Request for the CreateVMGroup method, with any body, and a specified content type
-func NewCreateVMGroupRequestWithBody(server string, params *CreateVMGroupParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/vm-groups"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	if params != nil {
-
-		var headerParam0 string
-
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant", params.XTenant, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("X-Tenant", headerParam0)
-
-	}
-
-	return req, nil
-}
-
-// NewDeleteVMGroupRequest constructs an http.Request for the DeleteVMGroup method
-func NewDeleteVMGroupRequest(server string, vmGroupName string, params *DeleteVMGroupParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "vmGroupName", vmGroupName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/vm-groups/" + pathParam0
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		var headerParam0 string
-
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant", params.XTenant, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("X-Tenant", headerParam0)
-
-	}
-
-	return req, nil
-}
-
-// NewGetVMGroupRequest constructs an http.Request for the GetVMGroup method
-func NewGetVMGroupRequest(server string, vmGroupName string, params *GetVMGroupParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "vmGroupName", vmGroupName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/vm-groups/" + pathParam0
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-
-		var headerParam0 string
-
-		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tenant", params.XTenant, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("X-Tenant", headerParam0)
-
 	}
 
 	return req, nil
@@ -3832,42 +3352,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /skus (the `ListSKUs` operationId).
 	ListSKUsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSKUsHTTPResponse, error)
 
-	// CreateVMGroupWithBodyWithResponse Create a new virtual machine group
-	//
-	// Creates a virtual machine group with the specified name in the given tenant id.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-	CreateVMGroupWithBodyWithResponse(ctx context.Context, params *CreateVMGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVMGroupHTTPResponse, error)
-
-	// CreateVMGroupWithResponse Create a new virtual machine group
-	//
-	// Creates a virtual machine group with the specified name in the given tenant id.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-	CreateVMGroupWithResponse(ctx context.Context, params *CreateVMGroupParams, body CreateVMGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVMGroupHTTPResponse, error)
-
-	// DeleteVMGroupWithResponse Delete a virtual machine group
-	//
-	// Deletes a virtual machine group by name from the specified tenant id.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /vm-groups/{vmGroupName} (the `DeleteVMGroup` operationId).
-	DeleteVMGroupWithResponse(ctx context.Context, vmGroupName string, params *DeleteVMGroupParams, reqEditors ...RequestEditorFn) (*DeleteVMGroupHTTPResponse, error)
-
-	// GetVMGroupWithResponse Get a virtual machine group
-	//
-	// Retrieves a specific virtual machine group by name from the specified tenant id.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /vm-groups/{vmGroupName} (the `GetVMGroup` operationId).
-	GetVMGroupWithResponse(ctx context.Context, vmGroupName string, params *GetVMGroupParams, reqEditors ...RequestEditorFn) (*GetVMGroupHTTPResponse, error)
-
 	// CreateVMWithBodyWithResponse Create a new virtual machine
 	//
 	// Creates a virtual machine with the specified name in the given tenant id.
@@ -4245,213 +3729,6 @@ func (r ListSKUsHTTPResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListSKUsHTTPResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CreateVMGroupHTTPResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *ResponseBodyCreateVMGroupResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ErrorResponse
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *ErrorResponse
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateVMGroupHTTPResponse) GetJSON201() *ResponseBodyCreateVMGroupResponse {
-	return r.JSON201
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CreateVMGroupHTTPResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r CreateVMGroupHTTPResponse) GetJSON409() *ErrorResponse {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CreateVMGroupHTTPResponse) GetJSON500() *ErrorResponse {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r CreateVMGroupHTTPResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateVMGroupHTTPResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateVMGroupHTTPResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateVMGroupHTTPResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type DeleteVMGroupHTTPResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ResponseBodyDeleteVMGroupResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ErrorResponse
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ErrorResponse
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON200() *ResponseBodyDeleteVMGroupResponse {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON409() *ErrorResponse {
-	return r.JSON409
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON500() *ErrorResponse {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DeleteVMGroupHTTPResponse) GetJSON503() *ErrorResponse {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r DeleteVMGroupHTTPResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteVMGroupHTTPResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteVMGroupHTTPResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DeleteVMGroupHTTPResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetVMGroupHTTPResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ResponseBodyVMGroupResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *ErrorResponse
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ErrorResponse
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetVMGroupHTTPResponse) GetJSON200() *ResponseBodyVMGroupResponse {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r GetVMGroupHTTPResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r GetVMGroupHTTPResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r GetVMGroupHTTPResponse) GetJSON500() *ErrorResponse {
-	return r.JSON500
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetVMGroupHTTPResponse) GetJSON503() *ErrorResponse {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r GetVMGroupHTTPResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetVMGroupHTTPResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetVMGroupHTTPResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetVMGroupHTTPResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6220,66 +5497,6 @@ func (c *ClientWithResponses) ListSKUsWithResponse(ctx context.Context, reqEdito
 	return ParseListSKUsHTTPResponse(rsp)
 }
 
-// CreateVMGroupWithBodyWithResponse Create a new virtual machine group
-//
-// Creates a virtual machine group with the specified name in the given tenant id.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-func (c *ClientWithResponses) CreateVMGroupWithBodyWithResponse(ctx context.Context, params *CreateVMGroupParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateVMGroupHTTPResponse, error) {
-	rsp, err := c.CreateVMGroupWithBody(ctx, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateVMGroupHTTPResponse(rsp)
-}
-
-// CreateVMGroupWithResponse Create a new virtual machine group
-//
-// Creates a virtual machine group with the specified name in the given tenant id.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /vm-groups (the `CreateVMGroup` operationId).
-func (c *ClientWithResponses) CreateVMGroupWithResponse(ctx context.Context, params *CreateVMGroupParams, body CreateVMGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateVMGroupHTTPResponse, error) {
-	rsp, err := c.CreateVMGroup(ctx, params, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateVMGroupHTTPResponse(rsp)
-}
-
-// DeleteVMGroupWithResponse Delete a virtual machine group
-//
-// Deletes a virtual machine group by name from the specified tenant id.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /vm-groups/{vmGroupName} (the `DeleteVMGroup` operationId).
-func (c *ClientWithResponses) DeleteVMGroupWithResponse(ctx context.Context, vmGroupName string, params *DeleteVMGroupParams, reqEditors ...RequestEditorFn) (*DeleteVMGroupHTTPResponse, error) {
-	rsp, err := c.DeleteVMGroup(ctx, vmGroupName, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteVMGroupHTTPResponse(rsp)
-}
-
-// GetVMGroupWithResponse Get a virtual machine group
-//
-// Retrieves a specific virtual machine group by name from the specified tenant id.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /vm-groups/{vmGroupName} (the `GetVMGroup` operationId).
-func (c *ClientWithResponses) GetVMGroupWithResponse(ctx context.Context, vmGroupName string, params *GetVMGroupParams, reqEditors ...RequestEditorFn) (*GetVMGroupHTTPResponse, error) {
-	rsp, err := c.GetVMGroup(ctx, vmGroupName, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetVMGroupHTTPResponse(rsp)
-}
-
 // CreateVMWithBodyWithResponse Create a new virtual machine
 //
 // Creates a virtual machine with the specified name in the given tenant id.
@@ -6857,168 +6074,6 @@ func ParseListSKUsHTTPResponse(rsp *http.Response) (*ListSKUsHTTPResponse, error
 			return nil, err
 		}
 		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateVMGroupHTTPResponse parses an HTTP response from a CreateVMGroupWithResponse call
-func ParseCreateVMGroupHTTPResponse(rsp *http.Response) (*CreateVMGroupHTTPResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateVMGroupHTTPResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ResponseBodyCreateVMGroupResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteVMGroupHTTPResponse parses an HTTP response from a DeleteVMGroupWithResponse call
-func ParseDeleteVMGroupHTTPResponse(rsp *http.Response) (*DeleteVMGroupHTTPResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteVMGroupHTTPResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ResponseBodyDeleteVMGroupResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetVMGroupHTTPResponse parses an HTTP response from a GetVMGroupWithResponse call
-func ParseGetVMGroupHTTPResponse(rsp *http.Response) (*GetVMGroupHTTPResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetVMGroupHTTPResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ResponseBodyVMGroupResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
 
 	}
 
