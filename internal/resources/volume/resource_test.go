@@ -29,9 +29,9 @@ func TestSchemaAttributes(t *testing.T) {
 		computed bool
 	}{
 		{name: "name", required: true},
-		{name: "size", required: true},
+		{name: "size_gib", required: true},
 		{name: "size_bytes", computed: true},
-		{name: "volume_mode", computed: true},
+
 		{name: "urn", computed: true},
 		{name: "status", computed: true},
 		{name: "last_error", computed: true},
@@ -50,6 +50,16 @@ func TestSchemaAttributes(t *testing.T) {
 		}
 	}
 
+	for _, name := range []string{"size", "volume_mode"} {
+		if _, exists := volumeSchema.Attributes[name]; exists {
+			t.Errorf("removed attribute %q is still present", name)
+		}
+	}
+	size := volumeSchema.Attributes["size_gib"].(schema.Int64Attribute)
+	if len(size.PlanModifiers) != 0 {
+		t.Error("size_gib must resize in place")
+	}
+
 	tags, exists := volumeSchema.Attributes["tags"].(schema.MapAttribute)
 	if !exists {
 		t.Fatal("tags is not a map attribute")
@@ -65,8 +75,6 @@ func TestSchemaAttributes(t *testing.T) {
 
 	for name, wantReplace := range map[string]bool{
 		"name": true,
-		// A resize is an in-place update, so size must never force replacement.
-		"size": false,
 	} {
 		if got := stringRequiresReplace(ctx, t, volumeSchema, name); got != wantReplace {
 			t.Errorf("attribute %q requires replacement = %t, want %t", name, got, wantReplace)
@@ -79,8 +87,8 @@ func TestModifyPlanRejectsShrinkAtPlanTime(t *testing.T) {
 	ctx := context.Background()
 	volumeSchema := testSchema(t)
 
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
-	plan := testPlan(ctx, t, volumeSchema, testModel("5Gi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(5, 10<<30))
 	response := &resource.ModifyPlanResponse{Plan: plan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan}, response)
 
@@ -88,20 +96,20 @@ func TestModifyPlanRejectsShrinkAtPlanTime(t *testing.T) {
 		t.Fatal("ModifyPlan() accepted a shrink")
 	}
 	detail := response.Diagnostics.Errors()[0].Detail()
-	for _, fragment := range []string{"10Gi", "5Gi", "10737418240", "5368709120"} {
+	for _, fragment := range []string{"10 GiB", "5 GiB"} {
 		if !strings.Contains(detail, fragment) {
 			t.Errorf("shrink diagnostic %q does not name %q", detail, fragment)
 		}
 	}
 }
 
-func TestModifyPlanAcceptsEqualSizeSpelledDifferently(t *testing.T) {
+func TestModifyPlanAcceptsEqualSize(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	volumeSchema := testSchema(t)
 
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
-	plan := testPlan(ctx, t, volumeSchema, testModel("10240Mi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(10, 10<<30))
 	response := &resource.ModifyPlanResponse{Plan: plan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan}, response)
 
@@ -115,8 +123,8 @@ func TestModifyPlanDropsComputedValuesAnInPlaceChangeInvalidates(t *testing.T) {
 	ctx := context.Background()
 	volumeSchema := testSchema(t)
 
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
-	plan := testPlan(ctx, t, volumeSchema, testModel("20Gi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(20, 10<<30))
 	response := &resource.ModifyPlanResponse{Plan: plan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan}, response)
 
@@ -138,8 +146,8 @@ func TestModifyPlanLeavesAnUnchangedPlanAlone(t *testing.T) {
 	ctx := context.Background()
 	volumeSchema := testSchema(t)
 
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
-	plan := testPlan(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(10, 10<<30))
 	response := &resource.ModifyPlanResponse{Plan: plan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: plan}, response)
 
@@ -158,7 +166,7 @@ func TestModifyPlanIgnoresCreateAndDestroy(t *testing.T) {
 	volumeSchema := testSchema(t)
 	nullRaw := tftypes.NewValue(volumeSchema.Type().TerraformType(ctx), nil)
 
-	plan := testPlan(ctx, t, volumeSchema, testModel("5Gi", 5<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(5, 5<<30))
 	response := &resource.ModifyPlanResponse{Plan: plan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{
 		State: tfsdk.State{Schema: volumeSchema, Raw: nullRaw}, Plan: plan,
@@ -167,7 +175,7 @@ func TestModifyPlanIgnoresCreateAndDestroy(t *testing.T) {
 		t.Fatalf("ModifyPlan() on a create diagnostics = %v", response.Diagnostics)
 	}
 
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
 	destroyPlan := tfsdk.Plan{Schema: volumeSchema, Raw: nullRaw}
 	response = &resource.ModifyPlanResponse{Plan: destroyPlan}
 	(&Resource{}).ModifyPlan(ctx, resource.ModifyPlanRequest{State: state, Plan: destroyPlan}, response)
@@ -186,10 +194,10 @@ func testSchema(t *testing.T) schema.Schema {
 	return response.Schema
 }
 
-func testModel(size string, sizeBytes int64) Model {
+func testModel(size int64, sizeBytes int64) Model {
 	return Model{
-		Name: types.StringValue("data"), Size: types.StringValue(size), SizeBytes: types.Int64Value(sizeBytes),
-		VolumeMode: types.StringValue("Filesystem"), URN: types.StringValue("asc:block_volume:data"),
+		Name: types.StringValue("data"), SizeGiB: types.Int64Value(size), SizeBytes: types.Int64Value(sizeBytes),
+		URN:    types.StringValue("asc:block_volume:data"),
 		Status: types.StringValue("detached"), LastError: types.StringValue(""), AttachedToVM: types.StringValue(""),
 		Tags: types.MapNull(types.StringType), Labels: types.MapNull(types.StringType), Annotations: types.MapNull(types.StringType),
 	}
@@ -221,8 +229,8 @@ func stringRequiresReplace(ctx context.Context, t *testing.T, volumeSchema schem
 	if !ok {
 		t.Fatalf("attribute %q is not a string attribute", name)
 	}
-	state := testState(ctx, t, volumeSchema, testModel("10Gi", 10<<30))
-	plan := testPlan(ctx, t, volumeSchema, testModel("20Gi", 10<<30))
+	state := testState(ctx, t, volumeSchema, testModel(10, 10<<30))
+	plan := testPlan(ctx, t, volumeSchema, testModel(20, 10<<30))
 
 	for _, modifier := range attribute.PlanModifiers {
 		response := &planmodifier.StringResponse{}

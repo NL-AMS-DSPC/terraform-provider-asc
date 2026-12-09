@@ -13,10 +13,10 @@ Manages an ASC block volume.
 ## Example Usage
 
 ```terraform
-# A 10 GiB block volume. size takes a Kubernetes quantity and can only grow.
+# A 10 GiB block volume. Capacity can only grow, up to 3000 GiB.
 resource "asc_volume" "example" {
   name = "example-data"
-  size = "10Gi"
+  size_gib = 10
 
   tags = {
     env = "production"
@@ -30,7 +30,7 @@ resource "asc_volume" "example" {
 ### Required
 
 - `name` (String) Name of the volume.
-- `size` (String) Requested capacity as a Kubernetes quantity, for example "10Gi". Increasing the capacity resizes the volume in place. Shrinking is not supported.
+- `size_gib` (Number) Requested capacity in GiB (1–3000). Increasing the capacity resizes the volume in place. Shrinking is not supported.
 
 ### Optional
 
@@ -42,7 +42,6 @@ resource "asc_volume" "example" {
 - `attached_to_vm` (String) UUID of the virtual machine the volume is attached to, empty when detached.
 - `labels` (Map of String) Labels of the volume.
 - `last_error` (String) Last error reported for the volume, empty when there is none.
-- `size_bytes` (Number) Capacity in bytes. The reported size may use a different but numerically equal spelling of size, so this is the value to compare against.
+- `size_bytes` (Number) Capacity in bytes.
 - `status` (String) Current lifecycle status.
 - `urn` (String) URN of the volume, which carries its uuid.
-- `volume_mode` (String) Volume mode.

@@ -67,7 +67,7 @@ func vmData(vm VM) map[string]any {
 		"lastError": vm.LastError, "tags": tagsData(vm.Tags), "attachedVolumes": vm.AttachedVolumes,
 		"vnics": vm.VNICs,
 		"os": map[string]any{
-			"id": vm.OS.ID, "family": vm.OS.Family, "distribution": vm.OS.Distribution,
+			"urn": vm.OS.ID, "family": vm.OS.Family, "distribution": vm.OS.Distribution,
 			"release": vm.OS.Release, "displayName": vm.OS.DisplayName,
 		},
 	}
@@ -83,8 +83,8 @@ func vnicData(vnic VNIC) map[string]any {
 
 func volumeData(volume Volume) map[string]any {
 	return map[string]any{
-		"urn": volume.URN, "name": volume.Name, "size": volume.Size,
-		"volumeMode": volume.VolumeMode, "status": volume.Status,
+		"urn": volume.URN, "name": volume.Name, "size_gib": volume.SizeGiB,
+		"status":    volume.Status,
 		"lastError": volume.LastError, "tenantId": volume.TenantID, "attachedToVM": volume.AttachedToVM,
 		"tags": tagsData(volume.Tags), "labels": volume.Labels, "annotations": volume.Annotations,
 	}
@@ -151,7 +151,7 @@ func TestInfraRequestBodiesMatchTheHandwrittenWire(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/subnets"):
 			writeEnvelope(w, []map[string]any{{"name": "s"}})
 		case strings.Contains(r.URL.Path, "/volumes/"):
-			writeEnvelope(w, map[string]any{"name": "data", "size": "20Gi", "status": "detached"})
+			writeEnvelope(w, map[string]any{"name": "data", "size_gib": 20, "status": "detached", "tags": []map[string]any{{"key": "env", "value": "prod"}}})
 		// VNICs read as attached to the machine below, so a VM create finishes.
 		case strings.Contains(r.URL.Path, "/vnics/"):
 			writeEnvelope(w, map[string]any{
@@ -225,19 +225,19 @@ func TestInfraRequestBodiesMatchTheHandwrittenWire(t *testing.T) {
 			return err
 		}, `{"name":"eth1","subnetURN":"urn:subnet","tags":[{"key":"env","value":"prod"}]}`},
 		{"create volume", http.MethodPost, func(c *Runtime) error {
-			_, err := c.CreateVolume(context.Background(), CreateVolumeRequest{Name: "data", Size: "10Gi"})
+			_, err := c.CreateVolume(context.Background(), CreateVolumeRequest{Name: "data", SizeGiB: 10})
 			return err
-		}, `{"name":"data","size":"10Gi","storageClass":"standard","accessMode":"ReadWriteOnce"}`},
+		}, `{"name":"data","size_gib":10}`},
 		{"create volume with tags", http.MethodPost, func(c *Runtime) error {
 			_, err := c.CreateVolume(context.Background(), CreateVolumeRequest{
-				Name: "data", Size: "10Gi", Tags: []Tag{{Key: "env", Value: "prod"}},
+				Name: "data", SizeGiB: 10, Tags: []Tag{{Key: "env", Value: "prod"}},
 			})
 			return err
-		}, `{"name":"data","size":"10Gi","storageClass":"standard","accessMode":"ReadWriteOnce","tags":[{"key":"env","value":"prod"}]}`},
+		}, `{"name":"data","size_gib":10}`},
 		{"resize volume", http.MethodPost, func(c *Runtime) error {
-			_, err := c.ResizeVolume(context.Background(), "data", "20Gi")
+			_, err := c.ResizeVolume(context.Background(), "data", 20)
 			return err
-		}, `{"size":"20Gi"}`},
+		}, `{"size_gib":20}`},
 		{"tag patch", http.MethodPatch, func(c *Runtime) error {
 			_, err := c.UpdateVMTags(context.Background(), "x",
 				[]Tag{{Key: "env", Value: "test"}, {Key: "owner", Value: "platform"}}, []Tag{{Key: "env", Value: "prod"}})
@@ -313,8 +313,8 @@ func TestInfraReadsMapEveryField(t *testing.T) {
 		Status: "active", LastError: "none", Tags: []Tag{}}
 	vpc := VPC{ID: "vpc-id", URN: "urn:vpc", Name: "vpc", CIDR: "10.0.0.0/24", Status: "active", LastError: "none",
 		Subnets: []Subnet{subnet}, Tags: []Tag{{Key: "env", Value: "prod"}}}
-	volume := Volume{URN: "urn:vol", Name: "data", Size: "10Gi",
-		VolumeMode: "Filesystem", Status: "attached", LastError: "none", TenantID: "t", AttachedToVM: "vm",
+	volume := Volume{URN: "urn:vol", Name: "data", SizeGiB: 10,
+		Status: "attached", LastError: "none", TenantID: "t", AttachedToVM: "vm",
 		Tags: []Tag{{Key: "env", Value: "prod"}}, Labels: map[string]string{"l": "1"}, Annotations: map[string]string{"a": "2"}}
 	vnic := VNIC{ID: "vnic-id", URN: "asc:network:t:vnic:vnic-id", Name: "eth1", SubnetURN: "urn:s", VMURN: "urn:vm",
 		PrivateIP: "10.0.0.5", PublicIP: "203.0.113.10", MAC: "00:00:00:00:00:01", Status: "attached", LastError: "none",

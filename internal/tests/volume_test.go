@@ -18,13 +18,12 @@ type volumeGateway struct {
 	current   client.Volume
 	absent    bool
 	creating  bool
-	respell   func(string) string
 	terminal  bool
 	lastError string
 }
 
 func newVolumeGateway() *volumeGateway {
-	return &volumeGateway{absent: true, respell: func(size string) string { return size }}
+	return &volumeGateway{absent: true}
 }
 
 func (g *volumeGateway) handlers() map[string]http.HandlerFunc {
@@ -39,8 +38,8 @@ func (g *volumeGateway) handlers() map[string]http.HandlerFunc {
 			defer g.mu.Unlock()
 			g.current = client.Volume{
 				URN:  "asc:atos:storage:test-tenant:block_volume:00000000-0000-4000-8000-000000000001",
-				Name: request.Name, Size: request.Size,
-				VolumeMode: "Filesystem", Status: "detached", Tags: request.Tags,
+				Name: request.Name, SizeGiB: request.SizeGiB,
+				Status: "detached", Tags: request.Tags,
 				Labels: map[string]string{"asc.io/volume": request.Name},
 			}
 			g.absent = false
@@ -55,7 +54,7 @@ func (g *volumeGateway) handlers() map[string]http.HandlerFunc {
 				return
 			}
 			view := g.current
-			view.Size = g.respell(view.Size)
+
 			switch {
 			case g.terminal:
 				view.Status = "error"
@@ -64,13 +63,13 @@ func (g *volumeGateway) handlers() map[string]http.HandlerFunc {
 				// The gateway acknowledges the command before the volume exists,
 				// so the first read still reports it as provisioning.
 				g.creating = false
-				view.Status = "creating"
+				view.Status = "pending"
 			}
 			writeData(w, http.StatusOK, view)
 		},
 		"POST /api/infra-gateway/volumes/test-volume/resize": func(w http.ResponseWriter, r *http.Request) {
 			var request struct {
-				Size string `json:"size"`
+				SizeGiB int64 `json:"size_gib"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
@@ -78,8 +77,8 @@ func (g *volumeGateway) handlers() map[string]http.HandlerFunc {
 			}
 			g.mu.Lock()
 			defer g.mu.Unlock()
-			g.current.Size = request.Size
-			writeData(w, http.StatusOK, map[string]string{"name": g.current.Name, "size": request.Size})
+			g.current.SizeGiB = request.SizeGiB
+			writeData(w, http.StatusOK, map[string]any{"name": g.current.Name, "size_gib": request.SizeGiB})
 		},
 		"PATCH /api/infra-gateway/volumes/test-volume": func(w http.ResponseWriter, r *http.Request) {
 			var request struct {
@@ -147,7 +146,7 @@ func volumeConfig(environment testEnvironment, size, tags string) string {
 	return environment.providerConfig() + fmt.Sprintf(`
 resource "asc_volume" "test" {
   name = "test-volume"
-  size = %q
+  size_gib = %s
   tags = %s
 }`, size, tags)
 }
@@ -158,64 +157,39 @@ func TestVolumeProvisioning(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
 		{
-			Config: volumeConfig(environment, "10Gi", `{ env = "test" }`),
+			Config: volumeConfig(environment, "10", `{ env = "test" }`),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("asc_volume.test", "size", "10Gi"),
+				resource.TestCheckResourceAttr("asc_volume.test", "size_gib", "10"),
 				resource.TestCheckResourceAttr("asc_volume.test", "size_bytes", "10737418240"),
-				resource.TestCheckResourceAttr("asc_volume.test", "volume_mode", "Filesystem"),
 				resource.TestCheckResourceAttr("asc_volume.test", "status", "detached"),
 				resource.TestCheckResourceAttr("asc_volume.test", "tags.env", "test"),
 				resource.TestCheckResourceAttr("asc_volume.test", "labels.asc.io/volume", "test-volume"),
 				resource.TestCheckResourceAttrSet("asc_volume.test", "urn"),
 			),
 		},
-		{Config: volumeConfig(environment, "10Gi", `{ env = "test" }`), PlanOnly: true},
+		{Config: volumeConfig(environment, "10", `{ env = "test" }`), PlanOnly: true},
 		// A resize and a tag change in the same apply, both in place.
 		{
-			Config:           volumeConfig(environment, "20Gi", `{ env = "test", owner = "platform" }`),
+			Config:           volumeConfig(environment, "20", `{ env = "test", owner = "platform" }`),
 			ConfigPlanChecks: inPlace("asc_volume.test"),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("asc_volume.test", "size", "20Gi"),
+				resource.TestCheckResourceAttr("asc_volume.test", "size_gib", "20"),
 				resource.TestCheckResourceAttr("asc_volume.test", "size_bytes", "21474836480"),
 				resource.TestCheckResourceAttr("asc_volume.test", "tags.owner", "platform"),
 			),
 		},
 		// Dropping a tag needs the explicit empty-valued patch entry.
 		{
-			Config:           volumeConfig(environment, "20Gi", `{ env = "test" }`),
+			Config:           volumeConfig(environment, "20", `{ env = "test" }`),
 			ConfigPlanChecks: inPlace("asc_volume.test"),
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("asc_volume.test", "tags.%", "1"),
 				resource.TestCheckNoResourceAttr("asc_volume.test", "tags.owner"),
-				resource.TestCheckResourceAttr("asc_volume.test", "size", "20Gi"),
+				resource.TestCheckResourceAttr("asc_volume.test", "size_gib", "20"),
 			),
 		},
 		{ResourceName: "asc_volume.test", ImportState: true, ImportStateId: "test-volume", ImportStateVerify: true, ImportStateVerifyIdentifierAttribute: "name"},
-		{Config: volumeConfig(environment, "20Gi", `{ env = "test" }`), PlanOnly: true},
-	}})
-}
-
-func TestVolumeProvisioningKeepsTheConfiguredSizeSpelling(t *testing.T) {
-	gateway := newVolumeGateway()
-	// infra-gateway stores an opaque quantity and may echo an equal size spelled
-	// differently, which must not show up as a diff.
-	gateway.respell = func(size string) string {
-		if size == "10Gi" {
-			return "10240Mi"
-		}
-		return size
-	}
-	environment := newTestEnvironment(t, gateway.handlers())
-
-	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
-		{
-			Config: volumeConfig(environment, "10Gi", `{ env = "test" }`),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("asc_volume.test", "size", "10Gi"),
-				resource.TestCheckResourceAttr("asc_volume.test", "size_bytes", "10737418240"),
-			),
-		},
-		{Config: volumeConfig(environment, "10Gi", `{ env = "test" }`), PlanOnly: true},
+		{Config: volumeConfig(environment, "20", `{ env = "test" }`), PlanOnly: true},
 	}})
 }
 
@@ -224,17 +198,17 @@ func TestVolumeProvisioningRefreshesExternalDrift(t *testing.T) {
 	environment := newTestEnvironment(t, gateway.handlers())
 
 	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
-		{Config: volumeConfig(environment, "10Gi", `{ env = "test" }`)},
+		{Config: volumeConfig(environment, "10", `{ env = "test" }`)},
 		{
 			// Something outside Terraform shrank the volume and retagged it, so
 			// the refreshed state must differ from the configuration.
 			PreConfig: func() {
 				gateway.mutate(func(g *volumeGateway) {
-					g.current.Size = "5Gi"
+					g.current.SizeGiB = 5
 					g.current.Tags = []client.Tag{{Key: "env", Value: "drifted"}}
 				})
 			},
-			Config: volumeConfig(environment, "10Gi", `{ env = "test" }`), PlanOnly: true, ExpectNonEmptyPlan: true,
+			Config: volumeConfig(environment, "10", `{ env = "test" }`), PlanOnly: true, ExpectNonEmptyPlan: true,
 		},
 	}})
 }
@@ -244,10 +218,10 @@ func TestVolumeProvisioningDetectsOutOfBandDeletion(t *testing.T) {
 	environment := newTestEnvironment(t, gateway.handlers())
 
 	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
-		{Config: volumeConfig(environment, "10Gi", `{ env = "test" }`)},
+		{Config: volumeConfig(environment, "10", `{ env = "test" }`)},
 		{
 			PreConfig: func() { gateway.mutate(func(g *volumeGateway) { g.absent = true }) },
-			Config:    volumeConfig(environment, "10Gi", `{ env = "test" }`), PlanOnly: true, ExpectNonEmptyPlan: true,
+			Config:    volumeConfig(environment, "10", `{ env = "test" }`), PlanOnly: true, ExpectNonEmptyPlan: true,
 		},
 	}})
 }
@@ -259,7 +233,7 @@ func TestVolumeProvisioningSurfacesTerminalError(t *testing.T) {
 	environment := newTestEnvironment(t, gateway.handlers())
 
 	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{{
-		Config:      volumeConfig(environment, "10Gi", `{ env = "test" }`),
+		Config:      volumeConfig(environment, "10", `{ env = "test" }`),
 		ExpectError: regexp.MustCompile("entered error state"),
 	}}})
 }
@@ -269,10 +243,22 @@ func TestVolumeProvisioningRejectsShrinkAtPlanTime(t *testing.T) {
 	environment := newTestEnvironment(t, gateway.handlers())
 
 	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
-		{Config: volumeConfig(environment, "10Gi", `{ env = "test" }`)},
+		{Config: volumeConfig(environment, "10", `{ env = "test" }`)},
 		{
-			Config:      volumeConfig(environment, "5Gi", `{ env = "test" }`),
+			Config:      volumeConfig(environment, "5", `{ env = "test" }`),
 			ExpectError: regexp.MustCompile("Volume cannot be shrunk"),
 		},
 	}})
+}
+
+func TestVolumeProvisioningRejectsInvalidSizes(t *testing.T) {
+	for _, size := range []string{"0", "3001", "1.5", "-1"} {
+		t.Run(size, func(t *testing.T) {
+			environment := newTestEnvironment(t, newVolumeGateway().handlers())
+			resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{{
+				Config:      volumeConfig(environment, size, `{}`),
+				ExpectError: regexp.MustCompile("(between 1 and 3000|is not an integer)"),
+			}}})
+		})
+	}
 }

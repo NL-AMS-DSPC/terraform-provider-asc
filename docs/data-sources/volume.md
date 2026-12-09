@@ -35,9 +35,8 @@ output "volume_size_bytes" {
 - `attached_to_vm` (String) UUID of the virtual machine the volume is attached to, empty when detached.
 - `labels` (Map of String) Labels of the volume.
 - `last_error` (String) Last error reported for the volume, empty when there is none.
-- `size` (String) Reported capacity, for example "10Gi".
-- `size_bytes` (Number) Capacity in bytes. The reported size may use equivalent spellings between reads, so this is the value to compare against.
+- `size_bytes` (Number) Capacity in bytes.
+- `size_gib` (Number) Reported capacity in GiB.
 - `status` (String) Current lifecycle status.
 - `tags` (Map of String) Tags applied to the volume.
 - `urn` (String) URN of the volume, which carries its uuid.
-- `volume_mode` (String) Volume mode.

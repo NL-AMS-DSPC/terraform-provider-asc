@@ -76,10 +76,10 @@ Read-only: `urn`, `vpc_id`, `sku`, `os`, `status`, `last_error`, `attached_volum
 | Attribute | Schema | Change | Why |
 | --- | --- | --- | --- |
 | `name` | Required, 1-50 characters | Replaces | |
-| `size` | Required | In place, growth only | Capacity can be increased repeatedly. A smaller value is rejected at plan time with the current and requested byte counts; shrinking requires replacing the volume. |
+| `size_gib` | Required | In place, growth only | Integer capacity in GiB, from 1 to 3000. A smaller value is rejected at plan time; shrinking requires replacing the volume. |
 | `tags` | Optional | In place | Tags can be changed without replacing the volume. |
 
-Read-only: `size_bytes`, `volume_mode`, `urn`, `status`, `last_error`, `attached_to_vm`, `labels`,
+Read-only: `size_bytes`, `urn`, `status`, `last_error`, `attached_to_vm`, `labels`,
 `annotations`.
 
 A plan that changes anything on a volume marks `size_bytes`, `status`, `last_error`,
@@ -171,9 +171,7 @@ the configuration supplies them.
   every VNIC is attached, so the order is final when it reaches state. A machine that reports no
   VNICs keeps the list in state.
 - Attached volume lists and the SKU catalog are sorted to keep their order stable across refreshes.
-- Volume capacity may be reported using equivalent units, for example `10240Mi` for `10Gi`.
-  Compare `size_bytes` when you need the capacity as a number. An equivalent spelling alone does
-  not cause a resize.
+- Volume capacity is an integer in GiB. `size_bytes` reports the capacity multiplied by 1073741824.
 - Provisioning and deletion can take time. The provider waits for completion or reports a timeout
   or resource error.
 - Authentication failures, invalid role or group collections and server failures are reported as errors.

@@ -86,13 +86,13 @@ func TestGeneratedClientBody(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 	resp, err := client.ResizeVolume(context.Background(), "data", &ResizeVolumeParams{XTenant: "tenant"},
-		ResizeVolumeJSONRequestBody{Size: "20Gi"})
+		ResizeVolumeJSONRequestBody{SizeGib: 20})
 	if err != nil {
 		t.Fatalf("ResizeVolume: %v", err)
 	}
 	_ = resp.Body.Close()
 
-	if contentType != "application/json" || body["size"] != "20Gi" {
+	if contentType != "application/json" || body["size_gib"] != float64(20) {
 		t.Errorf("Content-Type = %q, body = %v", contentType, body)
 	}
 }

@@ -6,6 +6,21 @@ All notable changes to this provider are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Volumes use required integer `size_gib` (1–3000 GiB) instead of quantity string
+  `size`. `size_bytes` remains available. Initial tags are applied after creation.
+  Update configurations to `size_gib = 10` instead of `size = "10Gi"`.
+  For existing volumes, remove their old state entries and import them by name
+  with the updated configuration before applying.
+- Refresh the infra-gateway spec from ASC's storage-contract branch, including
+  OS URNs in virtual machine responses.
+
+### Removed
+
+- `volume_mode` from the volume resource and data source.
+
+
 ## [0.3.0] - 2026-11-26
 
 This release follows ASC's move from a VPC ID to virtual network interfaces on

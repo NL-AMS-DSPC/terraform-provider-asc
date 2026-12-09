@@ -27,9 +27,8 @@ type DataSource struct {
 // Model mirrors the asc_volume resource attributes.
 type Model struct {
 	Name         types.String `tfsdk:"name"`
-	Size         types.String `tfsdk:"size"`
+	SizeGiB      types.Int64  `tfsdk:"size_gib"`
 	SizeBytes    types.Int64  `tfsdk:"size_bytes"`
-	VolumeMode   types.String `tfsdk:"volume_mode"`
 	URN          types.String `tfsdk:"urn"`
 	Status       types.String `tfsdk:"status"`
 	LastError    types.String `tfsdk:"last_error"`
@@ -50,14 +49,12 @@ func (d *DataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		Description: "Reads an ASC block volume.",
 		Attributes: map[string]schema.Attribute{
-			"name": schema.StringAttribute{Description: "Name of the volume.", Required: true},
-			"size": schema.StringAttribute{Description: "Reported capacity, for example \"10Gi\".", Computed: true},
+			"name":     schema.StringAttribute{Description: "Name of the volume.", Required: true},
+			"size_gib": schema.Int64Attribute{Description: "Reported capacity in GiB.", Computed: true},
 			"size_bytes": schema.Int64Attribute{
-				Description: "Capacity in bytes. The reported size may use equivalent spellings " +
-					"between reads, so this is the value to compare against.",
-				Computed: true,
+				Description: "Capacity in bytes.",
+				Computed:    true,
 			},
-			"volume_mode":    schema.StringAttribute{Description: "Volume mode.", Computed: true},
 			"urn":            schema.StringAttribute{Description: "URN of the volume, which carries its uuid.", Computed: true},
 			"status":         schema.StringAttribute{Description: "Current lifecycle status.", Computed: true},
 			"last_error":     schema.StringAttribute{Description: "Last error reported for the volume, empty when there is none.", Computed: true},
@@ -101,15 +98,9 @@ func (d *DataSource) Read(ctx context.Context, req datasource.ReadRequest, resp 
 		return
 	}
 
-	size, err := client.ParseQuantity(current.Size)
-	if err != nil {
-		resp.Diagnostics.AddError("Unsupported volume size", fmt.Sprintf("ASC reported size %q for volume %q: %s", current.Size, name, err))
-		return
-	}
-
 	state = Model{
-		Name: types.StringValue(current.Name), Size: types.StringValue(current.Size), SizeBytes: types.Int64Value(size),
-		VolumeMode: types.StringValue(current.VolumeMode), URN: types.StringValue(current.URN),
+		Name: types.StringValue(current.Name), SizeGiB: types.Int64Value(current.SizeGiB), SizeBytes: types.Int64Value(current.SizeGiB << 30),
+		URN:    types.StringValue(current.URN),
 		Status: types.StringValue(current.Status), LastError: types.StringValue(current.LastError),
 		AttachedToVM: types.StringValue(current.AttachedToVM),
 		Tags:         common.TagsToTerraform(ctx, current.Tags, &resp.Diagnostics),
