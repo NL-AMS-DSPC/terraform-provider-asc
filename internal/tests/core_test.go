@@ -31,7 +31,7 @@ const (
 )
 
 // Allowed API prefixes; authentication is checked separately.
-var allowedAPIPrefixes = []string{"/api/infra-gateway", "/api/uam", "/api/ipam"}
+var allowedAPIPrefixes = []string{"/api/infra-gateway", "/api/uam", "/api/ipam", "/api/backup"}
 
 var authTokenPath = regexp.MustCompile(`^/realms/[^/]+/protocol/openid-connect/token$`)
 

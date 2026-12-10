@@ -16,6 +16,7 @@ const (
 	infraGatewayPrefix = "/api/infra-gateway"
 	uamPrefix          = "/api/uam"
 	ipamPrefix         = "/api/ipam"
+	backupPrefix       = "/api/backup"
 )
 
 type svcType string
@@ -24,20 +25,27 @@ const (
 	svcInfraGateway svcType = "infra-gateway"
 	svcUAM          svcType = "uam"
 	svcIPAM         svcType = "ipam"
+	svcBackup       svcType = "backup"
 )
 
 // infra-gateway and UAM are reached through the generated clients (see generated.go).
-// IPAM has no Terraform-facing ASC spec yet, so its bare JSON routes keep this helper.
+// IPAM and backup have no Terraform-facing ASC spec yet, so their bare JSON routes keep this helper.
 
 func (c *Runtime) get(ctx context.Context, svc svcType, path string, output any) error {
 	return c.request(ctx, svc, http.MethodGet, path, nil, output)
 }
 
 func (c *Runtime) request(ctx context.Context, svc svcType, method, path string, input, output any) error {
-	if svc != svcIPAM {
+	var prefix string
+	switch svc {
+	case svcIPAM:
+		prefix = ipamPrefix
+	case svcBackup:
+		prefix = backupPrefix
+	default:
 		return fmt.Errorf("unknown service type: %s", svc)
 	}
-	resp, err := c.send(ctx, method, ipamPrefix+path, input, string(svc))
+	resp, err := c.send(ctx, method, prefix+path, input, string(svc))
 	if err != nil {
 		return err
 	}

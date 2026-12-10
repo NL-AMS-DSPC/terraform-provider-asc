@@ -36,7 +36,7 @@ func TestProviderMetadataAndSchema(t *testing.T) {
 	wantResources := []string{
 		"asc_vpc", "asc_subnet", "asc_vnic", "asc_virtual_machine",
 		"asc_volume", "asc_volume_attachment",
-		"asc_role", "asc_group", "asc_ip",
+		"asc_role", "asc_group", "asc_ip", "asc_backup_policy",
 	}
 	var gotResources []string
 	for _, factory := range implementation.Resources(context.Background()) {
@@ -50,7 +50,7 @@ func TestProviderMetadataAndSchema(t *testing.T) {
 
 	wantDataSources := []string{
 		"asc_skus", "asc_vpc", "asc_subnet", "asc_virtual_machine",
-		"asc_volume", "asc_role", "asc_group", "asc_ips",
+		"asc_volume", "asc_role", "asc_group", "asc_ips", "asc_backup_policy",
 	}
 	var gotDataSources []string
 	for _, factory := range implementation.DataSources(context.Background()) {

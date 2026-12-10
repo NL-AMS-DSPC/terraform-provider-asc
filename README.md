@@ -8,8 +8,9 @@ Its intentionally small boundary is:
 - Infrastructure operations exclusively through `/api/infra-gateway`.
 - Roles and groups exclusively through `/api/uam`.
 - IP Reservations exclusively through `/api/ipam`.
+- Backup policies exclusively through `/api/backup`.
 
-Those three API prefixes, plus the realm token path used to obtain a bearer token,
+Those four API prefixes, plus the realm token path used to obtain a bearer token,
 are the whole of the provider's egress. The acceptance suite records every route
 the provider sends and fails on anything outside that allowlist, so no other
 service prefix can be added by accident.
@@ -18,7 +19,7 @@ service prefix can be added by accident.
 
 | Resources | Data sources |
 | --- | --- |
-| `asc_vpc`, `asc_subnet`, `asc_vnic`, `asc_virtual_machine`, `asc_volume`, `asc_volume_attachment`, `asc_role`, `asc_group`, `asc_ip` | `asc_skus`, `asc_vpc`, `asc_subnet`, `asc_virtual_machine`, `asc_volume`, `asc_role`, `asc_group`, `asc_ips` |
+| `asc_vpc`, `asc_subnet`, `asc_vnic`, `asc_virtual_machine`, `asc_volume`, `asc_volume_attachment`, `asc_role`, `asc_group`, `asc_ip`, `asc_backup_policy` | `asc_skus`, `asc_vpc`, `asc_subnet`, `asc_virtual_machine`, `asc_volume`, `asc_role`, `asc_group`, `asc_ips`, `asc_backup_policy` |
 
 To create a first VPC and virtual machine, follow
 [docs/guides/getting-started.md](docs/guides/getting-started.md).
@@ -91,8 +92,9 @@ annotations differ from the handler output, so the provider still decodes respon
 explicitly. The subnet request adapter preserves the earlier omission of an unset `vpcID`
 with one encoding pass; normal subnet resource creation supplies the required parent UUID.
 
-IPAM has no Terraform-facing ASC spec yet, so the IP reservation resource
-keeps a small handwritten transport in `internal/client/transport.go`.
+IPAM and the backup service have no Terraform-facing ASC spec yet, so the IP
+reservation and backup policy resources keep a small handwritten transport in
+`internal/client/transport.go`.
 
 Release checks require GnuPG, Python 3 and unzip. Their Go tools are pinned
 in the Makefile, generation directive and release script; a first run needs
