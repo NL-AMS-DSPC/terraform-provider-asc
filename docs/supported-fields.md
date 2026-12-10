@@ -147,7 +147,7 @@ changed. The policy is never replaced.
 | Attribute | Schema | Change | Why |
 | --- | --- | --- | --- |
 | `name` | Required, 1-253 characters | In place | Unique among the tenant's policies; a taken name is refused with a conflict. |
-| `display_name`, `owner_subject` | Optional, at most 253 characters | In place | Removing one from the configuration clears it. An empty value from ASC is null in state. |
+| `display_name`, `owner_subject` | Optional, 1-253 characters | In place | Removing one from the configuration clears it. An empty value from ASC is null in state. |
 | `state` | Optional, Computed, `draft`, `active` or `disabled` | In place, see below | No default. Kept from state when the configuration omits it, so a policy that is not managed here keeps its state. |
 | `on_unmatch` | Optional, Computed, `keep` or `delete` | In place | Defaults to `keep`. |
 | `rule.operator` | Optional, Computed, `AND` or `OR` | In place | Defaults to `AND`. |

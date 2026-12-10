@@ -46,9 +46,9 @@ resource "asc_backup_policy" "example" {
 
 ### Optional
 
-- `display_name` (String) Human readable name of the policy, at most 253 characters.
+- `display_name` (String) Human readable name of the policy, 1 to 253 characters.
 - `on_unmatch` (String) What to do with backups of resources that stop matching the rule: keep or delete. Defaults to keep.
-- `owner_subject` (String) Subject that owns the policy, at most 253 characters.
+- `owner_subject` (String) Subject that owns the policy, 1 to 253 characters.
 - `state` (String) Lifecycle state of the policy: draft, active or disabled. A new policy is a draft; set active to activate it right after it is created. A policy can move from draft to active, from active to disabled and from disabled to active; any other change is refused at plan time. When not set, the state the policy has is kept.
 
 ### Read-Only

@@ -122,14 +122,14 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 				Validators:  []validator.String{stringvalidator.LengthBetween(1, maxLength)},
 			},
 			"display_name": schema.StringAttribute{
-				Description: "Human readable name of the policy, at most 253 characters.",
+				Description: "Human readable name of the policy, 1 to 253 characters.",
 				Optional:    true,
-				Validators:  []validator.String{stringvalidator.LengthAtMost(maxLength)},
+				Validators:  []validator.String{stringvalidator.LengthBetween(1, maxLength)},
 			},
 			"owner_subject": schema.StringAttribute{
-				Description: "Subject that owns the policy, at most 253 characters.",
+				Description: "Subject that owns the policy, 1 to 253 characters.",
 				Optional:    true,
-				Validators:  []validator.String{stringvalidator.LengthAtMost(maxLength)},
+				Validators:  []validator.String{stringvalidator.LengthBetween(1, maxLength)},
 			},
 			"state": schema.StringAttribute{
 				Description: "Lifecycle state of the policy: draft, active or disabled. A new policy is a draft; set active to " +
