@@ -6,6 +6,13 @@ All notable changes to this provider are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `asc_backup_policy` resource and data source for ASC backup policies, reached through
+  `/api/backup`. The resource creates, updates in place, deletes and imports a policy by id, and
+  activates it when `state` is `active`. State changes ASC refuses fail at plan time. The data
+  source looks a policy up by name.
+
 ### Changed
 
 - Volumes use required integer `size_gib` (1–3000 GiB) instead of quantity string

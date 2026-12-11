@@ -69,8 +69,8 @@ func TestRequestEscapesPathSegmentsOnce(t *testing.T) {
 	}
 }
 
-// The handwritten helper serves IPAM only; infra-gateway and UAM go through generated clients.
-func TestLegacyTransportServesIPAMOnly(t *testing.T) {
+// The handwritten helper serves IPAM and backup only; infra-gateway and UAM go through generated clients.
+func TestLegacyTransportServesIPAMAndBackupOnly(t *testing.T) {
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++

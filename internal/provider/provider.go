@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/client"
+	backuppolicydatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/backuppolicy"
 	groupdatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/group"
 	ipdatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/ip"
 	roledatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/role"
@@ -23,6 +24,7 @@ import (
 	virtualmachinedatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/virtualmachine"
 	volumedatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/volume"
 	vpcdatasource "github.com/nl-ams-dspc/terraform-provider-asc/internal/datasources/vpc"
+	"github.com/nl-ams-dspc/terraform-provider-asc/internal/resources/backuppolicy"
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/resources/group"
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/resources/ip"
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/resources/role"
@@ -173,7 +175,7 @@ func resolveTimeout(value types.Int64) (time.Duration, error) {
 	return time.Duration(seconds) * time.Second, nil
 }
 
-// Resources registers the supported infra-gateway and UAM resources.
+// Resources registers the supported infra-gateway, UAM, IPAM and backup resources.
 func (p *ASCProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		vpc.NewResource,
@@ -185,10 +187,11 @@ func (p *ASCProvider) Resources(context.Context) []func() resource.Resource {
 		role.NewResource,
 		group.NewResource,
 		ip.NewResource,
+		backuppolicy.NewResource,
 	}
 }
 
-// DataSources registers lookups supported by infra-gateway and UAM.
+// DataSources registers lookups supported by infra-gateway, UAM, IPAM and backup.
 func (p *ASCProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		skudatasource.NewDataSource,
@@ -199,5 +202,6 @@ func (p *ASCProvider) DataSources(context.Context) []func() datasource.DataSourc
 		roledatasource.NewDataSource,
 		groupdatasource.NewDataSource,
 		ipdatasource.NewDataSource,
+		backuppolicydatasource.NewDataSource,
 	}
 }

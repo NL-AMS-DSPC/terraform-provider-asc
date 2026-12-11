@@ -118,7 +118,7 @@ if set(schemas) != {address}:
 schema = schemas[address]
 resources = {"asc_vpc", "asc_subnet", "asc_vnic", "asc_virtual_machine",
              "asc_volume", "asc_volume_attachment", "asc_role", "asc_group",
-             "asc_ip"}
+             "asc_ip", "asc_backup_policy"}
 data_sources = resources - {"asc_vnic", "asc_volume_attachment", "asc_ip"} | {"asc_skus", "asc_ips"}
 if set(schema.get("resource_schemas", {})) != resources:
     sys.exit("installed provider exposes an unexpected resource inventory")

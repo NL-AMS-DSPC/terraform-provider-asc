@@ -11,6 +11,7 @@ The provider registers resources and data sources, in the following areas:
 | Infrastructure | `asc_vpc`, `asc_subnet`, `asc_vnic`, `asc_virtual_machine`, `asc_volume`, `asc_volume_attachment` | `asc_skus`, `asc_vpc`, `asc_subnet`, `asc_virtual_machine`, `asc_volume` |
 | Roles and groups | `asc_role`, `asc_group` | `asc_role`, `asc_group` |
 | IP addresses | `asc_ip` | `asc_ips` |
+| Backup | `asc_backup_policy` | `asc_backup_policy` |
 
 There is no `asc_load_balancer`, no `asc_group_member` and no `asc_group_role`. Data sources are
 read-only throughout, so none of them appears in the change tables below.
@@ -137,9 +138,45 @@ Read and import look up the reserved IP address. If it is no longer reserved, th
 removed from state and the next plan reserves a new address. A specific address cannot be requested.
 Deleting the resource releases the address.
 
+### asc_backup_policy
+
+A backup policy selects resources with a rule and sends their backups to a vault. Every
+configurable attribute changes in place; a change is one PATCH that holds only the fields that
+changed. The policy is never replaced.
+
+| Attribute | Schema | Change | Why |
+| --- | --- | --- | --- |
+| `name` | Required, 1-253 characters | In place | Unique among the tenant's policies; a taken name is refused with a conflict. |
+| `display_name`, `owner_subject` | Optional, 1-253 characters | In place | Removing one from the configuration clears it. An empty value from ASC is null in state. |
+| `state` | Optional, Computed, `draft`, `active` or `disabled` | In place, see below | No default. Kept from state when the configuration omits it, so a policy that is not managed here keeps its state. |
+| `on_unmatch` | Optional, Computed, `keep` or `delete` | In place | Defaults to `keep`. |
+| `rule.operator` | Optional, Computed, `AND` or `OR` | In place | Defaults to `AND`. |
+| `rule.conditions` | Required, at least one | In place | Each condition has `field` (`type` or `tag`), `op` (`eq` or `in`), `key` and `values` (at least one, 1-253 characters each). The order of conditions and values is kept as written. |
+| `target.vault` | Required | In place | |
+| `target.template_ref` | Optional, Computed | In place | Defaults to `DefaultPolicyTemplate`, the only template ASC accepts. |
+
+Read-only: `id`, `urn`, `tenant_id`, `schema_version`, `created_at` (kept from state) and
+`updated_at`.
+
+The rule is checked at plan time the way ASC checks it: `eq` takes exactly one value, a `type`
+condition takes no `key` and only the values `vm`, `db` and `file`, and a `tag` condition needs a
+non-blank `key`.
+
+A new policy is always a draft. Without `state` it stays a draft; with `state = "active"` the
+provider creates the draft and then activates it. If the activation fails, the policy stays in
+state and is marked for replacement. ASC allows only these state changes: draft to active, active
+to disabled and disabled to active. Any other change, such as active to draft, disabled to draft
+or draft to disabled (also on create), fails at plan time with the allowed changes and sends no
+request; the provider never replaces the policy or steps through another state to get there.
+
+Read removes the policy from state when ASC no longer has it, and the next plan creates it again.
+Deleting a policy that is already gone succeeds. Creating a policy whose name is taken fails with
+a message that the existing policy can be imported by its id. There is no schedule or retention
+setting on a policy.
+
 ## Import
 
-All nine resources are importable.
+All ten resources are importable.
 
 | Resource | Import ID | Example |
 | --- | --- | --- |
@@ -152,6 +189,7 @@ All nine resources are importable.
 | `asc_role` | `name` | `terraform import asc_role.example network-admin` |
 | `asc_group` | `name` | `terraform import asc_group.example platform-team` |
 | `asc_ip` | `ip` | `terraform import asc_ip.example 10.0.0.1` |
+| `asc_backup_policy` | `id`, the policy UUID; any other value is rejected before a request is sent | `terraform import asc_backup_policy.example 3f2b8c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c` |
 
 The two pair-formed identifiers split on the first `:`; an identifier with no separator, or with
 nothing on either side of it, is rejected with a diagnostic naming the expected form.
@@ -192,3 +230,8 @@ Both data sources take a `name` within the configured tenant and are read-only. 
 
 `asc_ips` lists the tenant's reserved IP addresses in a stable order. `asc_ip` manages one reserved
 address. Neither supports choosing a particular address at creation time.
+
+## Backup policy data source
+
+`asc_backup_policy` finds one policy by `name` and reports every attribute of the resource. It
+fails when no policy has that name.

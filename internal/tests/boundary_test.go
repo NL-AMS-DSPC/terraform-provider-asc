@@ -19,6 +19,8 @@ func TestRouteAllowlistShapes(t *testing.T) {
 		{"/api/infra-gateway/vpcs/", true},
 		{"/api/infra-gateway/vms/test-vm", true},
 		{"/api/uam/tenants/x/roles/", true},
+		{"/api/backup/v1/policies", true},
+		{"/api/backup/v1/policies/00000000-0000-4000-8000-000000000001", true},
 		// The bare prefix is the service's own collection root, so it is
 		// allowed exactly as written alongside the subtree under it.
 		{"/api/uam", true},
@@ -30,6 +32,7 @@ func TestRouteAllowlistShapes(t *testing.T) {
 		{"/api/network/v1/vpcs", false},
 		{"/api/uamservice/tenants", false},
 		{"/api/infra-gateway-legacy/vpcs/", false},
+		{"/api/backup-service/v1/policies", false},
 		{"/api", false},
 		{"/", false},
 		{"", false},
