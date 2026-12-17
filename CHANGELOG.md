@@ -14,6 +14,9 @@ virtual machines, and contains breaking changes.
 - `asc_vnic` resource: a virtual network interface in a subnet, with its
   private IP, MAC and attachment status. Its name and tags update in place;
   changing `subnet_urn` replaces it. Import it by the UUID that ends its URN.
+- `public_ip` on `asc_vnic`: an optional IPv4 address, for example an `asc_ip`
+  reservation, to associate with the VNIC. Changing it moves the association in
+  place, and removing it disassociates the address.
 - `vnics` on the `asc_virtual_machine` data source, in attach order.
 
 ### Changed

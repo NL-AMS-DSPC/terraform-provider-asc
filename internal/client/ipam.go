@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-const reservationsPath = "/reservations"
+const reservationsPath = "/v1/reservations"
 
 // Reservation is a single IP address reserved through IPAM
 type Reservation struct {

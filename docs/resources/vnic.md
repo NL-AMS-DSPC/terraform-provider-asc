@@ -3,12 +3,12 @@
 page_title: "asc_vnic Resource - asc"
 subcategory: ""
 description: |-
-  Manages an ASC virtual network interface (VNIC). Attach it to a virtual machine by listing its urn in the machine's vnics.
+  Manages an ASC virtual network interface (VNIC). Attach it to a virtual machine by listing its urn in the machine's vnics, and give it a public IP by setting public_ip, for example to an asc_ip address.
 ---
 
 # asc_vnic (Resource)
 
-Manages an ASC virtual network interface (VNIC). Attach it to a virtual machine by listing its urn in the machine's vnics.
+Manages an ASC virtual network interface (VNIC). Attach it to a virtual machine by listing its urn in the machine's vnics, and give it a public IP by setting public_ip, for example to an asc_ip address.
 
 ## Example Usage
 
@@ -21,6 +21,10 @@ resource "asc_vnic" "example" {
 
   # Optional: ASC chooses a name when it is omitted.
   name = "example-eth0"
+
+  # Optional: associate a public IP, here one reserved by the asc_ip example.
+  # Remove it to disassociate the address.
+  public_ip = asc_ip.example.ip
 
   tags = {
     env = "production"
@@ -38,6 +42,7 @@ resource "asc_vnic" "example" {
 ### Optional
 
 - `name` (String) Name of the VNIC, 1 to 50 characters. Changing it renames the VNIC in place.
+- `public_ip` (String) Public IPv4 address to associate with the VNIC, for example asc_ip.example.ip. Changing it associates the new address in place; removing it disassociates the current one.
 - `tags` (Map of String) Tags applied to the VNIC. Changing tags updates the VNIC in place.
 
 ### Read-Only
@@ -46,7 +51,6 @@ resource "asc_vnic" "example" {
 - `last_error` (String) Last error reported for the VNIC, empty when healthy.
 - `mac` (String) MAC address of the VNIC.
 - `private_ip` (String) Private IP address of the VNIC in its subnet.
-- `public_ip` (String) Public IP address of the VNIC, empty when it has none.
 - `status` (String) Current lifecycle status, for example detached or attached.
 - `urn` (String) URN of the VNIC.
 - `vm_urn` (String) URN of the virtual machine the VNIC is attached to, empty when detached.

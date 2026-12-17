@@ -2,10 +2,12 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -45,9 +47,18 @@ type Runtime struct {
 	tenantID string
 }
 
+// insecureSkipTLSVerifyEnv turns off TLS certificate verification for testing against
+// environments with self-signed certificates. TEMPORARY: remove before release.
+const insecureSkipTLSVerifyEnv = "ASC_INSECURE_SKIP_TLS_VERIFY"
+
 // NewRuntime creates the shared authenticated runtime without fetching a token.
 func NewRuntime(config Config) *Runtime {
 	httpClient := &http.Client{Timeout: config.Timeout}
+	if os.Getenv(insecureSkipTLSVerifyEnv) == "true" {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in for testing only
+		httpClient.Transport = transport
+	}
 	tokenURL := *config.AuthURL
 	tokenURL.RawPath = strings.TrimRight(tokenURL.EscapedPath(), "/") + "/realms/" + url.PathEscape(config.Organization) + "/protocol/openid-connect/token"
 	tokenURL.Path = strings.TrimRight(tokenURL.Path, "/") + "/realms/" + config.Organization + "/protocol/openid-connect/token"

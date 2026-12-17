@@ -50,9 +50,16 @@ Read-only: `id`, `urn`, `status`, `last_error`.
 | --- | --- | --- | --- |
 | `subnet_urn` | Required | Replaces | A VNIC takes its private IP from its subnet. |
 | `name` | Optional, Computed, 1-50 characters | In place | ASC chooses a name when it is omitted, and keeps it while the configuration omits it. |
+| `public_ip` | Optional, IPv4 address | In place | ASC associates the address with the VNIC; leaving it out disassociates it. |
 | `tags` | Optional | In place | Tags can be changed without replacing the VNIC. |
 
-Read-only: `id`, `urn`, `vm_urn`, `private_ip`, `public_ip`, `mac`, `status`, `last_error`.
+Read-only: `id`, `urn`, `vm_urn`, `private_ip`, `mac`, `status`, `last_error`.
+
+`public_ip` is associated after the VNIC is created, because ASC takes it only on update; if that
+step fails, the VNIC is kept and marked tainted. A public IP associated outside Terraform shows up
+as a change that removes it, unless the configuration sets it. To move a VNIC to a new `asc_ip`
+reservation, set `lifecycle { create_before_destroy = true }` on the `asc_ip`, so the VNIC takes the
+new address before the old one is released.
 
 Create waits until the VNIC leaves `pending`, so `private_ip` is known when a machine is created
 with it. ASC refuses to delete a VNIC that is attached to a machine; the provider retries the

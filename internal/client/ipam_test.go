@@ -60,8 +60,8 @@ func TestReserveIPContract(t *testing.T) {
 		t.Fatalf("ReserveIP: %v", err)
 	}
 
-	if path != "POST /api/ipam/reservations" {
-		t.Errorf("request = %q, want POST /api/ipam/reservations", path)
+	if path != "POST /api/ipam/v1/reservations" {
+		t.Errorf("request = %q, want POST /api/ipam/v1/reservations", path)
 	}
 	if authorization != "Bearer token" {
 		t.Errorf("Authorization = %q", authorization)
@@ -198,8 +198,8 @@ func TestReleaseIPContract(t *testing.T) {
 	if err := runtime.ReleaseIP(context.Background(), ip1); err != nil {
 		t.Fatalf("ReleaseIP: %v", err)
 	}
-	if path != "DELETE /api/ipam/reservations" {
-		t.Errorf("request = %q, want DELETE /api/ipam/reservations", path)
+	if path != "DELETE /api/ipam/v1/reservations" {
+		t.Errorf("request = %q, want DELETE /api/ipam/v1/reservations", path)
 	}
 	if body.IP != ip1 {
 		t.Errorf("release body ip = %q, want 10.0.0.1", body.IP)

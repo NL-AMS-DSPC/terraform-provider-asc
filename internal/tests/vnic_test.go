@@ -3,12 +3,15 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"regexp"
 	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/client"
 )
 
@@ -19,7 +22,7 @@ const (
 	vnicTestPublicIP = "203.0.113.5"
 )
 
-// vnicGateway serves one VNIC that settles from pending after its first read, with a
+// vnicGateway serves one VNIC that settles from pending after its first read, without a
 // public IP. A PUT renames it and, like the API, sets the public IP it carries,
 // clearing it when left out. A PATCH applies tag entries, an empty value deleting its key.
 type vnicGateway struct {
@@ -27,6 +30,7 @@ type vnicGateway struct {
 	vnic    *client.VNIC
 	reads   int
 	posts   int
+	puts    int
 	deletes int
 }
 
@@ -60,7 +64,6 @@ func (g *vnicGateway) handlers() map[string]http.HandlerFunc {
 			g.reads++
 			if g.reads > 1 && g.vnic.Status == "pending" {
 				g.vnic.Status, g.vnic.PrivateIP, g.vnic.MAC = "detached", "10.0.0.5", "00:00:00:00:00:05"
-				g.vnic.PublicIP = vnicTestPublicIP
 			}
 			writeData(w, http.StatusOK, *g.vnic)
 		},
@@ -72,6 +75,7 @@ func (g *vnicGateway) handlers() map[string]http.HandlerFunc {
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			g.mu.Lock()
 			defer g.mu.Unlock()
+			g.puts++
 			if body.Name != nil {
 				g.vnic.Name = *body.Name
 			}
@@ -136,6 +140,7 @@ resource "asc_vnic" "test" {
 				resource.TestCheckResourceAttr("asc_vnic.test", "status", "detached"),
 				resource.TestCheckResourceAttr("asc_vnic.test", "private_ip", "10.0.0.5"),
 				resource.TestCheckResourceAttr("asc_vnic.test", "vm_urn", ""),
+				resource.TestCheckNoResourceAttr("asc_vnic.test", "public_ip"),
 			),
 		},
 		{
@@ -143,8 +148,7 @@ resource "asc_vnic" "test" {
 			ConfigPlanChecks: inPlace("asc_vnic.test"),
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("asc_vnic.test", "name", "eth1"),
-				// The rename must not drop the public IP.
-				resource.TestCheckResourceAttr("asc_vnic.test", "public_ip", vnicTestPublicIP),
+				resource.TestCheckNoResourceAttr("asc_vnic.test", "public_ip"),
 				resource.TestCheckResourceAttr("asc_vnic.test", "tags.env", "prod"),
 				resource.TestCheckNoResourceAttr("asc_vnic.test", "tags.owner"),
 				resource.TestCheckResourceAttr("asc_vnic.test", "private_ip", "10.0.0.5"),
@@ -168,5 +172,111 @@ resource "asc_vnic" "test" {
 	defer gateway.mu.Unlock()
 	if gateway.posts != 2 || gateway.deletes != 2 {
 		t.Fatalf("POST count = %d, DELETE count = %d, want 2 each (create, replacement)", gateway.posts, gateway.deletes)
+	}
+}
+
+// A public IP is associated after create, kept across a rename, moved in place, restored
+// after drift, and disassociated when the configuration leaves it out.
+func TestVNICPublicIP(t *testing.T) {
+	gateway := &vnicGateway{}
+	store := &reservationStore{}
+	handlers := gateway.handlers()
+	maps.Copy(handlers, store.handlers(t))
+	environment := newTestEnvironment(t, handlers)
+
+	config := func(name, publicIP string) string {
+		return environment.providerConfig() + fmt.Sprintf(`
+resource "asc_ip" "test" {}
+
+resource "asc_vnic" "test" {
+  subnet_urn = %q
+  name       = %q
+%s
+}`, vnicTestSubnet, name, publicIP)
+	}
+	gatewayPublicIP := func(want string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			gateway.mu.Lock()
+			defer gateway.mu.Unlock()
+			if gateway.vnic.PublicIP != want {
+				return fmt.Errorf("gateway public IP = %q, want %q", gateway.vnic.PublicIP, want)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{
+		{
+			Config: config("eth0", `  public_ip  = asc_ip.test.ip`),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttrPair("asc_vnic.test", "public_ip", "asc_ip.test", "ip"),
+				resource.TestCheckResourceAttr("asc_vnic.test", "public_ip", "10.0.0.1"),
+				resource.TestCheckResourceAttr("asc_vnic.test", "private_ip", "10.0.0.5"),
+				gatewayPublicIP("10.0.0.1"),
+			),
+		},
+		{
+			Config:           config("eth1", `  public_ip  = asc_ip.test.ip`),
+			ConfigPlanChecks: inPlace("asc_vnic.test"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("asc_vnic.test", "name", "eth1"),
+				// The PUT that renames also sets the public IP, so a rename must send it along.
+				resource.TestCheckResourceAttr("asc_vnic.test", "public_ip", "10.0.0.1"),
+				gatewayPublicIP("10.0.0.1"),
+			),
+		},
+		{
+			Config:           config("eth1", `  public_ip  = "`+vnicTestPublicIP+`"`),
+			ConfigPlanChecks: inPlace("asc_vnic.test"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("asc_vnic.test", "public_ip", vnicTestPublicIP),
+				gatewayPublicIP(vnicTestPublicIP),
+			),
+		},
+		{ResourceName: "asc_vnic.test", ImportState: true, ImportStateId: vnicTestID, ImportStateVerify: true},
+		{
+			// An address associated outside Terraform is drift that apply reverts.
+			PreConfig: func() {
+				gateway.mu.Lock()
+				defer gateway.mu.Unlock()
+				gateway.vnic.PublicIP = "198.51.100.7"
+			},
+			Config:           config("eth1", `  public_ip  = "`+vnicTestPublicIP+`"`),
+			ConfigPlanChecks: inPlace("asc_vnic.test"),
+			Check:            gatewayPublicIP(vnicTestPublicIP),
+		},
+		{
+			Config:           config("eth1", ""),
+			ConfigPlanChecks: inPlace("asc_vnic.test"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckNoResourceAttr("asc_vnic.test", "public_ip"),
+				resource.TestCheckResourceAttr("asc_vnic.test", "name", "eth1"),
+				gatewayPublicIP(""),
+			),
+		},
+		{Config: config("eth1", ""), PlanOnly: true},
+	}})
+
+	gateway.mu.Lock()
+	defer gateway.mu.Unlock()
+	if gateway.posts != 1 {
+		t.Fatalf("POST count = %d, want 1: public IP changes must not replace the VNIC", gateway.posts)
+	}
+}
+
+func TestVNICPublicIPMustBeIPv4(t *testing.T) {
+	environment := newTestEnvironment(t, (&vnicGateway{}).handlers())
+	for _, address := range []string{"not-an-ip", "2001:db8::1", "203.0.113.5/32"} {
+		t.Run(address, func(t *testing.T) {
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: providerFactories, Steps: []resource.TestStep{{
+				Config: environment.providerConfig() + fmt.Sprintf(`
+resource "asc_vnic" "test" {
+  subnet_urn = %q
+  public_ip  = %q
+}`, vnicTestSubnet, address),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`must be an IPv4 address`),
+			}}})
+		})
 	}
 }

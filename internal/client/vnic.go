@@ -93,30 +93,27 @@ func (c *Runtime) GetVNIC(ctx context.Context, id string) (VNIC, error) {
 	return vnicFromInfra(wire), nil
 }
 
-// RenameVNIC sets a VNIC's name and waits until a read reports it. The name changes
-// through PUT /vnics/{vnicID}, which also sets the public IP and clears it when left out,
-// so the current public IP is sent along unchanged.
-func (c *Runtime) RenameVNIC(ctx context.Context, id, name string) (VNIC, error) {
+// UpdateVNIC sets a VNIC's name and public IP through PUT /vnics/{vnicID} and waits until
+// a read reports both. The API sets the public IP the request carries and disassociates
+// the current one when it is left out, so an empty publicIP disassociates it. An empty
+// name is left out.
+func (c *Runtime) UpdateVNIC(ctx context.Context, id, name, publicIP string) (VNIC, error) {
 	operationCtx, cancel := context.WithTimeout(ctx, c.lifecycleTimeout)
 	defer cancel()
 
-	current, err := c.GetVNIC(operationCtx, id)
-	if err != nil {
-		return VNIC{}, fmt.Errorf("rename %s %q: %w", vnicKind, id, err)
-	}
-	body := infra.UpdateVNICJSONRequestBody{Name: &name, PublicIP: optionalString(current.PublicIP)}
-	err = callInfra[infra.VNICResponse](operationCtx, func(ctx context.Context) (*http.Response, error) {
+	body := infra.UpdateVNICJSONRequestBody{Name: optionalString(name), PublicIP: optionalString(publicIP)}
+	err := callInfra[infra.VNICResponse](operationCtx, func(ctx context.Context) (*http.Response, error) {
 		if err := checkSegments(id); err != nil {
 			return nil, err
 		}
 		return c.infraAPI().UpdateVNIC(ctx, id, &infra.UpdateVNICParams{XTenant: c.tenant()}, body, c.infraEditor())
 	}, nil)
 	if err != nil {
-		return VNIC{}, fmt.Errorf("rename %s %q: %w", vnicKind, id, err)
+		return VNIC{}, fmt.Errorf("update %s %q: %w", vnicKind, id, err)
 	}
 	return waitUntil(operationCtx, c, vnicKind, id, c.vnicReader(id), func(current VNIC) bool {
-		return current.Name == name
-	}, "report its new name")
+		return (name == "" || current.Name == name) && current.PublicIP == publicIP
+	}, "report its new name and public IP")
 }
 
 // UpdateVNICTags patches tags and reads back the resulting set.

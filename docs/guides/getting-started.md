@@ -103,6 +103,22 @@ output "vm_private_ip" {
 A machine can have several VNICs, in different subnets; list them in the order the machine should
 see them.
 
+To give the machine a public IPv4 address, reserve one with `asc_ip` and set it as the VNIC's
+`public_ip`. Changing or removing `public_ip` associates or disassociates the address in place:
+
+```terraform
+resource "asc_ip" "web" {
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "asc_vnic" "web" {
+  subnet_urn = asc_vpc.main.subnets[0].urn
+  public_ip  = asc_ip.web.ip
+}
+```
+
 Machine and VPC names are 1 to 50 characters: a lowercase letter first, then lowercase letters,
 digits or hyphens, ending with a letter or digit. Omit `image` to get `ubuntu-24.04-lts`.
 
@@ -123,7 +139,7 @@ it.
 - Most arguments cannot be changed on a live resource. Changing a VPC name, CIDR or inline subnet, or a
   machine name, `sku_id`, `vnics`, `image` or `customization`, or a VNIC's `subnet_urn`, plans a
   replacement. Only `tags` update in place on VPCs, subnets and machines; a VNIC can also be
-  renamed in place.
+  renamed and have its `public_ip` changed in place.
 - `customization` is sensitive and cannot be recovered by import.
 - Read the plan before applying: the full list of which attribute updates in place and which
   replaces is in

@@ -7,6 +7,10 @@ resource "asc_vnic" "example" {
   # Optional: ASC chooses a name when it is omitted.
   name = "example-eth0"
 
+  # Optional: associate a public IP, here one reserved by the asc_ip example.
+  # Remove it to disassociate the address.
+  public_ip = asc_ip.example.ip
+
   tags = {
     env = "production"
   }

@@ -11,7 +11,7 @@ import (
 	"github.com/nl-ams-dspc/terraform-provider-asc/internal/client"
 )
 
-const reservationsPath = "/api/ipam/reservations"
+const reservationsPath = "/api/ipam/v1/reservations"
 
 // reservationStore hands out sequential addresses so tests can assert on a known IP.
 type reservationStore struct {

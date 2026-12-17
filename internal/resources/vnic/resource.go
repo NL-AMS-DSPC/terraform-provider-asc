@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -28,7 +29,7 @@ var (
 type resourceClient interface {
 	CreateVNIC(context.Context, client.CreateVNICRequest) (client.VNIC, error)
 	GetVNIC(context.Context, string) (client.VNIC, error)
-	RenameVNIC(context.Context, string, string) (client.VNIC, error)
+	UpdateVNIC(context.Context, string, string, string) (client.VNIC, error)
 	UpdateVNICTags(context.Context, string, []client.Tag, []client.Tag) (client.VNIC, error)
 	DeleteVNIC(context.Context, string) error
 }
@@ -63,7 +64,7 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 
 	resp.Schema = schema.Schema{
 		Description: "Manages an ASC virtual network interface (VNIC). Attach it to a virtual machine by listing its urn in " +
-			"the machine's vnics.",
+			"the machine's vnics, and give it a public IP by setting public_ip, for example to an asc_ip address.",
 		Attributes: map[string]schema.Attribute{
 			"id":  schema.StringAttribute{Description: "UUID of the VNIC, the last segment of its URN.", Computed: true, PlanModifiers: keepString},
 			"urn": schema.StringAttribute{Description: "URN of the VNIC.", Computed: true, PlanModifiers: keepString},
@@ -79,7 +80,12 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 			},
 			"vm_urn":     schema.StringAttribute{Description: "URN of the virtual machine the VNIC is attached to, empty when detached.", Computed: true},
 			"private_ip": schema.StringAttribute{Description: "Private IP address of the VNIC in its subnet.", Computed: true, PlanModifiers: keepString},
-			"public_ip":  schema.StringAttribute{Description: "Public IP address of the VNIC, empty when it has none.", Computed: true},
+			"public_ip": schema.StringAttribute{
+				Description: "Public IPv4 address to associate with the VNIC, for example asc_ip.example.ip. Changing it " +
+					"associates the new address in place; removing it disassociates the current one.",
+				Optional:   true,
+				Validators: []validator.String{ipv4Validator{}},
+			},
 			"mac":        schema.StringAttribute{Description: "MAC address of the VNIC.", Computed: true, PlanModifiers: keepString},
 			"status":     schema.StringAttribute{Description: "Current lifecycle status, for example detached or attached.", Computed: true},
 			"last_error": schema.StringAttribute{Description: "Last error reported for the VNIC, empty when healthy.", Computed: true},
@@ -118,7 +124,21 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 		resp.Diagnostics.AddError("Error creating VNIC", err.Error())
 		return
 	}
+	publicIP := plan.PublicIP.ValueString()
 	setFromVNIC(ctx, &plan, created, &resp.Diagnostics)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if publicIP == "" || resp.Diagnostics.HasError() {
+		return
+	}
+
+	// POST /vnics takes no public IP, so it is associated once the VNIC exists. The VNIC is
+	// already in state, so a failure here taints it instead of leaking it.
+	updated, err := r.client.UpdateVNIC(ctx, created.ID, created.Name, publicIP)
+	if err != nil {
+		resp.Diagnostics.AddError("Error associating public IP with VNIC", err.Error())
+		return
+	}
+	setFromVNIC(ctx, &plan, updated, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -142,7 +162,8 @@ func (r *Resource) Read(ctx context.Context, req resource.ReadRequest, resp *res
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-// Update renames the VNIC and patches its tags; the subnet cannot change in place.
+// Update renames the VNIC, associates or disassociates its public IP, and patches its
+// tags; the subnet cannot change in place.
 func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan, state Model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -152,9 +173,15 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	}
 
 	id := state.ID.ValueString()
-	if !plan.Name.IsUnknown() && !plan.Name.Equal(state.Name) {
-		if _, err := r.client.RenameVNIC(ctx, id, plan.Name.ValueString()); err != nil {
-			resp.Diagnostics.AddError("Error renaming VNIC", err.Error())
+	nameChanged := !plan.Name.IsUnknown() && !plan.Name.Equal(state.Name)
+	if nameChanged || !plan.PublicIP.Equal(state.PublicIP) {
+		// The PUT that changes either one sets both, so the planned name and public IP go together.
+		name := state.Name.ValueString()
+		if nameChanged {
+			name = plan.Name.ValueString()
+		}
+		if _, err := r.client.UpdateVNIC(ctx, id, name, plan.PublicIP.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error updating VNIC", err.Error())
 			return
 		}
 	}
@@ -195,9 +222,34 @@ func setFromVNIC(ctx context.Context, model *Model, value client.VNIC, diags *di
 	model.SubnetURN = types.StringValue(value.SubnetURN)
 	model.VMURN = types.StringValue(value.VMURN)
 	model.PrivateIP = types.StringValue(value.PrivateIP)
-	model.PublicIP = types.StringValue(value.PublicIP)
+	// No public IP is null, matching a configuration that leaves public_ip out.
+	model.PublicIP = types.StringNull()
+	if value.PublicIP != "" {
+		model.PublicIP = types.StringValue(value.PublicIP)
+	}
 	model.MAC = types.StringValue(value.MAC)
 	model.Status = types.StringValue(value.Status)
 	model.LastError = types.StringValue(value.LastError)
 	model.Tags = common.TagsToTerraform(ctx, value.Tags, diags)
+}
+
+// ipv4Validator accepts an IPv4 address in dotted-decimal form, the only kind ASC
+// associates with a VNIC.
+type ipv4Validator struct{}
+
+func (ipv4Validator) Description(context.Context) string {
+	return "value must be an IPv4 address, for example 203.0.113.10"
+}
+
+func (v ipv4Validator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v ipv4Validator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	address, err := netip.ParseAddr(req.ConfigValue.ValueString())
+	if err != nil || !address.Is4() {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid public IP address",
+			fmt.Sprintf("%s, got %q.", v.Description(ctx), req.ConfigValue.ValueString()))
+	}
 }

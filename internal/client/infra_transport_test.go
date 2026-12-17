@@ -181,7 +181,7 @@ func TestInfraOperationsRouteAndEscape(t *testing.T) {
 			}},
 			{"GET /vnics/" + escaped, func(ctx context.Context, c *Runtime) error { _, err := c.GetVNIC(ctx, name); return err }},
 			{"PUT /vnics/" + escaped, func(ctx context.Context, c *Runtime) error {
-				_, err := c.RenameVNIC(ctx, name, "eth1")
+				_, err := c.UpdateVNIC(ctx, name, "x", "203.0.113.5")
 				return err
 			}},
 			{"PATCH /vnics/" + escaped, func(ctx context.Context, c *Runtime) error {
@@ -422,11 +422,15 @@ func TestInfraRequestBodiesMatchTheHandwrittenWire(t *testing.T) {
 			_, err := c.UpdateVNICTags(context.Background(), "id", nil, []Tag{{Key: "env", Value: "prod"}})
 			return err
 		}, `{"tags":[{"key":"env","value":"prod"}]}`},
-		// The PUT that renames also sets the public IP, so the current one is sent back.
-		{"VNIC rename", http.MethodPut, func(c *Runtime) error {
-			_, err := c.RenameVNIC(context.Background(), "id", "x")
+		{"VNIC update", http.MethodPut, func(c *Runtime) error {
+			_, err := c.UpdateVNIC(context.Background(), "id", "x", "203.0.113.5")
 			return err
 		}, `{"name":"x","publicIP":"203.0.113.5"}`},
+		// An empty name is left out rather than sent as an invalid empty name.
+		{"VNIC update without name", http.MethodPut, func(c *Runtime) error {
+			_, err := c.UpdateVNIC(context.Background(), "id", "", "203.0.113.5")
+			return err
+		}, `{"publicIP":"203.0.113.5"}`},
 	}
 
 	for _, test := range tests {

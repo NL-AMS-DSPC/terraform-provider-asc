@@ -20,7 +20,7 @@ func TestRequestEscapesPathSegmentsOnce(t *testing.T) {
 			wantAuth := base + "/realms/" + url.PathEscape(name) + "/protocol/openid-connect/token"
 			wantVPC := base + "/api/infra-gateway/vpcs/" + url.PathEscape(name)
 			wantUAM := base + "/api/uam/v1/tenants/" + url.PathEscape(name) + "/roles"
-			wantIPAM := base + "/api/ipam/reservations"
+			wantIPAM := base + "/api/ipam/v1/reservations"
 			seen := make(map[string]int)
 			var mu sync.Mutex
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
